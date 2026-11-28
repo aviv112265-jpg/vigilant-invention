@@ -3,11 +3,13 @@
 woman. She shows for a beat and is gone, again and again, until "There you are" (beat 314).
 
     python3 Tools/MusicVideo/way_edit.py > Tools/MusicVideo/way_edit.json
+    python3 Tools/MusicVideo/way_edit.py --vertical > Tools/MusicVideo/way_edit_vertical.json   # 9:16
 
 Clips are Mixkit videos (m<ID> = mixkit.co/free-stock-video/...-<ID>/, Mixkit Free License). The
 woman and the man are the same two people throughout: clips 302-350 are one shoot in one club.
 """
 import json
+import sys
 
 BEAT, T0 = 0.47615, 0.0233  # 126 BPM, fitted to the kick drum
 HER = dict(flash=0.55, out=1)  # a glimpse of her: flash in, black out
@@ -71,12 +73,22 @@ sec("final chorus: together", 32, [
     ("m343", 4.4, 1, {}), ("m303", 14.5, 1, {}),
     ("m334", 0.3, 4, S)])
 
-print(json.dumps(dict(
+edit = dict(
     beat=BEAT, t0=T0,
     grade=("eq=saturation=1.22:contrast=1.12:gamma=0.97,colorbalance=bs=0.05:rh=0.03:bh=0.02,"
            "unsharp=5:5:0.5,vignette=PI/4.5,noise=alls=6:allf=t"),
     # lyrics as a lit neon sign: cyan tube, hot pink for "where are you" / "there you are"
     lyric_style=dict(look="neon", font="TiltNeon-Regular.ttf", size=190, hook_size=235, case="lower",
                      color=[70, 225, 255], hook_color=[255, 70, 170]),
-    title="WHERE ARE YOU", subtitle="", caption="", intro_title=[0, 0],  # the sung "Where are you" appears there as lyrics instead
-    shots=[list(s) for _, shots in sections for s in shots]), indent=0))
+    title="WHERE ARE YOU", subtitle="", caption="",
+    intro_title=[0, 0],  # the sung "Where are you" appears there as lyrics instead
+    shots=[list(s) for _, shots in sections for s in shots])
+
+if "--vertical" in sys.argv:  # 9:16 for TikTok / Reels: crop each shot around its subject
+    AX = {"m335": 0.72, "m334": 0.42, "m302": 0.62, "m350": 0.38, "m332": 0.45, "m333": 0.55, "m339": 0.47,
+          "m344": 0.55, "m834": 0.40, "m28942": 0.30, "m46881": 0.35, "m42292": 0.55}
+    edit.update(size=[1080, 1920], bar=0,
+                stamp=dict(text="HAVIV - where are you", font="TiltNeon-Regular.ttf", size=52, y=1920 - 300),
+                shots=[[n, t, b, dict(o, ax=AX[n]) if n in AX else o] for n, t, b, o in edit["shots"]])
+    edit["lyric_style"].update(size=150, hook_size=172)
+print(json.dumps(edit, indent=0))

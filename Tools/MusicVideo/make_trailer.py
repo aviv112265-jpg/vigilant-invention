@@ -31,11 +31,16 @@ BEAT, T0, GRADE, SHOTS, EDIT = 0.5, 0.0, "null", [], {}
 def load_edit(path):
     """Edit file: {"beat": s, "t0": s, "grade": ffmpeg filters, "title", "subtitle", "caption",
     "intro_title": [from s, to s], "shots": [[source, in-point s, beats, options], ...]}.
+    Optional: "size": [w, h] (default 1920x1080; [1080, 1920] for a vertical cut), "bar" (letterbox
+    bar height), "lyric_style", "stamp": {"text", "size", "y"} (a small line kept on screen).
     Shot options: speed, zoom (base crop zoom), ay (0 keeps the top of the frame, 1 the bottom),
+    ax (0 keeps the left, 1 the right: where the subject is, for a vertical crop),
     slow (gentle shot, no cut punch), flash (strength of the flash on the cut), out (fade to black
     at the end: she is gone)."""
-    global BEAT, T0, GRADE, SHOTS, EDIT
+    global BEAT, T0, GRADE, SHOTS, EDIT, W, H, BAR
     EDIT = json.load(open(path, encoding="utf-8"))
+    W, H = EDIT.get("size", [W, H])
+    BAR = EDIT.get("bar", BAR)
     BEAT, T0, GRADE, SHOTS = EDIT["beat"], EDIT["t0"], EDIT["grade"], [tuple(x) for x in EDIT["shots"]]
 
 
@@ -54,20 +59,22 @@ def find(clips, name):
 def render_shot(job):
     k, src, tin, nframes, o, out = job
     speed, zoom, ay, slow = o.get("speed", 1), o.get("zoom", 1.0), o.get("ay", 0.5), o.get("slow", 0)
+    ax = o.get("ax", 0.5)
     dur = nframes / FPS
     bw, bh = int(W * zoom) // 2 * 2, int(H * zoom) // 2 * 2
     push = 0.05 if slow else 0.04
     punch = "" if slow else "+0.07*max(0,1-t/0.13)"
     z = f"(1+{push}*t/{dur:.3f}{punch})"
     vf = (f"setpts=(PTS-STARTPTS)/{speed},fps={FPS},"
-          f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
+          f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh}:(iw-{bw})*{ax}:(ih-{bh})/2,"
           f"crop={W}:{H}:(iw-{W})/2:(ih-{H})*{ay},"
           f"scale=eval=frame:w='2*trunc({W // 2}*{z})':h='2*trunc({H // 2}*{z})',crop={W}:{H},setsar=1,{GRADE}")
     if not slow or o.get("flash"):
         vf += f",eq=eval=frame:brightness='{o.get('flash', 0.22)}*max(0,1-t/0.10)'"
     if o.get("out"):
         vf += f",fade=t=out:st={max(0, dur - 0.14):.3f}:d=0.14"
-    vf += f",drawbox=0:0:{W}:{BAR}:black:fill,drawbox=0:{H - BAR}:{W}:{BAR}:black:fill"
+    if BAR:
+        vf += f",drawbox=0:0:{W}:{BAR}:black:fill,drawbox=0:{H - BAR}:{W}:{BAR}:black:fill"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{tin:.3f}", "-t", f"{dur * speed + 1:.3f}", "-i", src,
                     "-an", "-vf", vf, "-frames:v", str(nframes), "-r", str(FPS),
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", out], check=True)
@@ -168,6 +175,23 @@ def burn_lyrics(master, words_path, out):
             text = text.lower()
             text = "I" + text[1:] if text == "i" or text.startswith("i'") else text
         w["im"] = word_sprite(text, w.get("hook"))
+    stamp = None
+    if EDIT.get("stamp"):  # a small line that stays on screen: artist and song
+        st = EDIT["stamp"]
+        f = ImageFont.truetype(os.path.join(os.path.dirname(FONT), st["font"]) if st.get("font") else FONT, st.get("size", 48))
+        box = f.getbbox(st["text"])
+        pad = 30
+        mask = Image.new("L", (box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2), 0)
+        ImageDraw.Draw(mask).text((pad - box[0], pad - box[1]), st["text"], font=f, fill=255)
+        stamp = Image.new("RGBA", mask.size, (0, 0, 0, 0))
+        stamp.paste((0, 0, 0, 255), (0, 0), mask.filter(ImageFilter.GaussianBlur(10)).point(lambda v: min(255, int(v * 1.8))))
+        glow = Image.new("RGBA", mask.size, tuple(st.get("glow", [255, 70, 170])) + (0,))
+        glow.putalpha(mask.filter(ImageFilter.GaussianBlur(5)).point(lambda v: min(255, int(v * 1.3))))
+        stamp = Image.alpha_composite(stamp, glow)
+        core = Image.new("RGBA", mask.size, (255, 255, 255, 0))
+        core.putalpha(mask.point(lambda v: int(v * 0.95)))
+        stamp = Image.alpha_composite(stamp, core)
+        stamp_at = ((W - stamp.width) // 2, st.get("y", H - 300) - stamp.height // 2)
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", master, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                            stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
@@ -184,8 +208,10 @@ def burn_lyrics(master, words_path, out):
         while k0 < len(words) and words[k0]["out"] + 0.1 < t:
             k0 += 1
         live = [w for w in words[k0:k0 + 4] if w["t"] - 0.05 <= t < w["out"] + 0.02]
-        if live:
+        if live or stamp:
             frame = Image.frombuffer("RGB", (W, H), buf).copy()
+            if stamp:
+                frame.paste(stamp, stamp_at, stamp)
             for w in live:
                 fast = bool(w.get("hook"))  # the hook comes every half beat: quicker in and out
                 p = (t - w["t"] + 0.04) / (0.14 if fast else 0.22)
@@ -238,17 +264,18 @@ def main():
                 if not ok:
                     raise SystemExit(f"shot {k} ({SHOTS[k][0]} @ {SHOTS[k][1]}) rendered {got} of {jobs[k][3]} frames")
         if a.sheet:
+            tw, th, cols = (384, 216, 8) if W > H else (162, 288, 20)
             lst = []
             for j in jobs:
                 p = j[5][:-4] + ".jpg"
                 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", j[5], "-vf",
-                                f"select=eq(n\\,{j[3] // 2}),scale=384:216,drawtext=text='{j[0]} {SHOTS[j[0]][0]}':"
+                                f"select=eq(n\\,{j[3] // 2}),scale={tw}:{th},drawtext=text='{j[0]} {SHOTS[j[0]][0]}':"
                                 "fontcolor=yellow:fontsize=20:x=4:y=4:box=1:boxcolor=black@0.6",
                                 "-frames:v", "1", p], check=True)
                 lst.append(Image.open(p))
-            sheet = Image.new("RGB", (384 * 8, 216 * -(-len(lst) // 8)))
+            sheet = Image.new("RGB", (tw * cols, th * -(-len(lst) // cols)))
             for i, im in enumerate(lst):
-                sheet.paste(im, (384 * (i % 8), 216 * (i // 8)))
+                sheet.paste(im, (tw * (i % cols), th * (i // cols)))
             sheet.save(a.sheet, quality=85)
         cat = os.path.join(tmp, "list.txt")
         with open(cat, "w") as fh:

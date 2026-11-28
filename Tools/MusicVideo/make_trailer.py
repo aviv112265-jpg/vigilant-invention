@@ -5,7 +5,7 @@ Every shot starts on the song's beat grid; cuts get faster through the drops. Ea
 cropped to fill the frame, slowly pushed in, graded, letterboxed, then all are joined and the
 titles and the song are laid on top.
 
-    python3 Tools/MusicVideo/make_trailer.py SONG.wav CLIPS_DIR OUT.mp4 [--sheet qa.jpg]
+    python3 Tools/MusicVideo/make_trailer.py EDIT.json SONG.wav CLIPS_DIR OUT.mp4 [--sheet qa.jpg] [--lyrics words.json]
 
 CLIPS_DIR holds the source clips by name (see SHOTS): c01.webm ... for the Rio footage from
 Wikimedia Commons, m<ID>.mp4 for Mixkit clips. Credits are in rio_trailer_credits.txt.
@@ -23,79 +23,20 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H, FPS = 1920, 1080, 30
 BAR = 138  # letterbox bars, 2.39:1
-BEAT = 10.3333 / 16  # measured: a drop every 16 beats = 10.333 s (92.9 BPM)
-T0 = 10.366 - 16 * BEAT  # time of beat 0
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Fonts", "Anton-Regular.ttf")
+# set from the edit file (see toma_edit.json): beat length, time of beat 0, colour grade, shot list
+BEAT, T0, GRADE, SHOTS, EDIT = 0.5, 0.0, "null", [], {}
 
-# (source, in-point seconds, beats, options). Options: speed, zoom (base crop zoom),
-# ay (0 = keep the top of the frame, 1 = the bottom), slow (gentle shot: no cut punch).
-R = dict(zoom=1.22, ay=0.25)  # Rio drive / hotel footage: crop away corner logos and dashboard
-SHOTS = [
-    # intro: 4 slow shots
-    # (the hotel film cuts every ~1.2 s, so in-points sit just after its own cuts)
-    ("c06", 17.6, 2, dict(R, slow=1)), ("c06", 19.45, 2, dict(R, slow=1)), ("c06", 32.2, 4, dict(R, slow=1)),
-    ("c06", 26.04, 2, dict(R, slow=1, speed=0.9)), ("c06", 27.28, 2, dict(R, slow=1, speed=0.9)),
-    ("m48358", 2.0, 4, dict(slow=1)),
-    # drop A1: a cut every 2 beats
-    ("c03", 151.0, 2, dict(R, speed=2)), ("m35540", 2.0, 2, {}), ("c01", 1.5, 2, dict(zoom=1.1)),
-    ("m33343", 1.0, 2, {}), ("c04", 381.0, 2, dict(R, speed=2)), ("m1128", 4.0, 2, {}),
-    ("c10", 3.0, 2, dict(zoom=1.05)), ("m20634", 3.0, 2, {}),
-    # drop A2
-    ("c06", 29.72, 2, dict(R, speed=0.82)), ("m39917", 2.0, 2, {}), ("c02", 24.0, 2, dict(zoom=1.1)), ("m43484", 0.2, 2, {}),
-    ("m63", 3.0, 1, {}), ("c04", 455.0, 1, dict(R, speed=2)), ("m326", 2.0, 1, {}), ("m64", 5.0, 1, {}),
-    # break: 5 slow shots, dusk into night
-    ("m11270", 3.0, 4, dict(slow=1)), ("m44499", 1.0, 4, dict(slow=1)), ("c06", 154.34, 4, dict(R, slow=1, speed=0.76)),
-    ("m42342", 2.0, 4, dict(slow=1)), ("m50998", 0.5, 4, dict(slow=1)),
-    # drop B1: night, every 2 beats
-    ("m42039", 3.0, 2, {}), ("m4344", 2.0, 2, {}), ("c06", 157.6, 2, R), ("m51295", 4.0, 2, {}),
-    ("m6754", 5.0, 2, {}), ("m33906", 6.0, 2, {}), ("m4136", 0.5, 2, {}), ("m40105", 6.0, 2, {}),
-    # drop B2: every beat
-    ("c03", 211.0, 1, dict(R, speed=2)), ("m14105", 4.0, 1, {}), ("c04", 104.0, 1, dict(R, speed=2)),
-    ("m341", 3.0, 1, {}), ("m36833", 5.0, 1, {}), ("m40369", 6.0, 1, {}), ("c01", 30.0, 1, dict(zoom=1.1)),
-    ("m45453", 4.0, 1, {}), ("m27539", 10.0, 1, {}), ("m3621", 5.0, 1, {}), ("c04", 560.0, 1, dict(R, speed=2)),
-    ("m52427", 2.0, 1, {}), ("c10", 9.0, 1, dict(zoom=1.05)), ("m43486", 8.0, 1, {}), ("m40080", 6.0, 1, {}),
-    ("m831", 4.0, 1, {}),
-    # drop B3
-    ("m4151", 6.0, 1, {}), ("c03", 287.0, 1, dict(R, speed=2)), ("m44545", 3.0, 1, {}), ("m1070", 6.0, 1, {}),
-    ("m48504", 4.0, 1, {}), ("c04", 2.0, 1, dict(R, speed=2)), ("m3625", 4.0, 1, {}), ("m35540", 8.0, 1, {}),
-    # drop B4: half-beat flurry
-    ("c06", 9.1, .5, R), ("m64", 9.0, .5, {}), ("c01", 14.0, .5, dict(zoom=1.1)), ("m4344", 7.0, .5, {}),
-    ("c06", 34.2, .5, R), ("m33906", 12.0, .5, {}), ("c02", 28.0, .5, dict(zoom=1.1)), ("m4151", 9.0, .5, {}),
-    ("m48358", 7.0, 1.5, dict(slow=1)),
-    # break 2 (beat 109.5): slow again
-    ("m4999", 1.0, 2.5, dict(slow=1)), ("m44370", 5.0, 4, dict(slow=1)), ("m1085", 3.0, 4, dict(slow=1)),
-    ("m41375", 2.0, 4, dict(slow=1)), ("m40080", 12.0, 4, dict(slow=1)),
-    # drop C1 (beat 128): every 2 beats
-    ("c03", 45.0, 2, dict(R, speed=2)), ("m52427", 0.5, 2, {}), ("c02", 30.0, 2, dict(zoom=1.1)),
-    ("m45453", 8.0, 2, {}), ("c04", 610.0, 2, dict(R, speed=2)), ("m36833", 9.0, 2, {}),
-    ("c10", 6.0, 2, dict(zoom=1.05)), ("m27539", 25.0, 2, {}),
-    # drop C2
-    ("m1128", 9.0, 2, {}), ("c03", 330.0, 2, dict(R, speed=2)),
-    ("m39917", 6.0, 1, {}), ("c01", 22.0, 1, dict(zoom=1.1)), ("m43486", 14.0, 1, {}), ("m326", 5.0, 1, {}),
-    ("c04", 700.0, 1, dict(R, speed=2)), ("m20634", 6.0, 1, {}), ("m3621", 9.0, 1, {}), ("m64", 12.0, 1, {}),
-    ("c06", 29.72, 1.5, R),
-    # break 3 (beat 157.5)
-    ("m44499", 5.0, 2.5, dict(slow=1)), ("m11270", 9.0, 4, dict(slow=1)), ("m42342", 7.0, 4, dict(slow=1)),
-    ("m44550", 6.0, 4, dict(slow=1)), ("m50998", 2.5, 4, dict(slow=1)),
-    # drop D1 (beat 176): night, every beat
-    ("m4344", 4.0, 1, {}), ("c03", 250.0, 1, dict(R, speed=2)), ("m14105", 8.0, 1, {}), ("m51298", 5.0, 1, {}),
-    ("m6754", 12.0, 1, {}), ("m40369", 10.0, 1, {}), ("m4136", 2.5, 1, {}), ("m33906", 16.0, 1, {}),
-    ("m42039", 9.0, 1, {}), ("m831", 8.0, 1, {}), ("c06", 157.6, 1, R), ("m51295", 10.0, 1, {}),
-    ("m341", 6.0, 1, {}), ("m40105", 12.0, 1, {}), ("m48504", 7.0, 1, {}), ("m4151", 12.0, 1, {}),
-    # drop D2
-    ("c04", 455.0, 1, dict(R, speed=2)), ("m35540", 4.0, 1, {}), ("c10", 12.0, 1, dict(zoom=1.05)), ("m63", 2.0, 1, {}),
-    ("c01", 8.0, 1, dict(zoom=1.1)), ("m33343", 4.0, 1, {}), ("c03", 180.0, 1, dict(R, speed=2)), ("m3625", 7.0, 1, {}),
-    # drop D3: half-beat flurry
-    ("c06", 9.1, .5, R), ("m64", 14.0, .5, {}), ("c02", 26.0, .5, dict(zoom=1.1)), ("m4344", 9.0, .5, {}),
-    ("c06", 34.2, .5, R), ("m33906", 19.0, .5, {}), ("c01", 16.0, .5, dict(zoom=1.1)), ("m4151", 14.0, .5, {}),
-    ("m1070", 10.0, .5, {}), ("m44545", 6.0, .5, {}), ("c03", 100.0, .5, dict(R, speed=2)), ("m43484", 1.5, .5, {}),
-    # last hit, then black for the title until the song ends
-    ("m48358", 9.0, 1, dict(slow=1)),
-]
 
-GRADE = ("eq=saturation=1.32:contrast=1.08:gamma=0.96,"
-         "colorbalance=rs=-0.05:bs=0.07:rm=0.03:rh=0.07:bh=-0.05,"
-         "unsharp=5:5:0.6,vignette=PI/5,noise=alls=5:allf=t")
+def load_edit(path):
+    """Edit file: {"beat": s, "t0": s, "grade": ffmpeg filters, "title", "subtitle", "caption",
+    "intro_title": [from s, to s], "shots": [[source, in-point s, beats, options], ...]}.
+    Shot options: speed, zoom (base crop zoom), ay (0 keeps the top of the frame, 1 the bottom),
+    slow (gentle shot, no cut punch), flash (strength of the flash on the cut), out (fade to black
+    at the end: she is gone)."""
+    global BEAT, T0, GRADE, SHOTS, EDIT
+    EDIT = json.load(open(path, encoding="utf-8"))
+    BEAT, T0, GRADE, SHOTS = EDIT["beat"], EDIT["t0"], EDIT["grade"], [tuple(x) for x in EDIT["shots"]]
 
 
 def frame_of(beat):
@@ -122,8 +63,10 @@ def render_shot(job):
           f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
           f"crop={W}:{H}:(iw-{W})/2:(ih-{H})*{ay},"
           f"scale=eval=frame:w='2*trunc({W // 2}*{z})':h='2*trunc({H // 2}*{z})',crop={W}:{H},setsar=1,{GRADE}")
-    if not slow:
-        vf += ",eq=eval=frame:brightness='0.22*max(0,1-t/0.10)'"
+    if not slow or o.get("flash"):
+        vf += f",eq=eval=frame:brightness='{o.get('flash', 0.22)}*max(0,1-t/0.10)'"
+    if o.get("out"):
+        vf += f",fade=t=out:st={max(0, dur - 0.14):.3f}:d=0.14"
     vf += f",drawbox=0:0:{W}:{BAR}:black:fill,drawbox=0:{H - BAR}:{W}:{BAR}:black:fill"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{tin:.3f}", "-t", f"{dur * speed + 1:.3f}", "-i", src,
                     "-an", "-vf", vf, "-frames:v", str(nframes), "-r", str(FPS),
@@ -243,13 +186,14 @@ def burn_lyrics(master, words_path, out):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("edit")
     ap.add_argument("song")
     ap.add_argument("clips")
     ap.add_argument("out")
     ap.add_argument("--sheet")
-    ap.add_argument("--title", default="TOMA TOMA")
     ap.add_argument("--lyrics", help="per-word timings json (see toma_timing.py)")
     a = ap.parse_args()
+    load_edit(a.edit)
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(a.out))) as tmp:
         jobs, beat = [], 0.0
         for k, (name, tin, beats, o) in enumerate(SHOTS):
@@ -278,8 +222,9 @@ def main():
         with open(cat, "w") as fh:
             fh.writelines(f"file '{j[5]}'\n" for j in jobs)
         title, cap = os.path.join(tmp, "title.png"), os.path.join(tmp, "cap.png")
-        title_png(title, a.title, "RIO DE JANEIRO")
-        caption_png(cap, "RIO DE JANEIRO, BRASIL")
+        title_png(title, EDIT.get("title", ""), EDIT.get("subtitle", ""))
+        caption_png(cap, EDIT.get("caption", ""))
+        ia, ib = EDIT.get("intro_title", [0, 0])
         te = end / FPS
         total = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                       a.song], capture_output=True, text=True).stdout)
@@ -287,10 +232,13 @@ def main():
         fc = (f"[0:v]tpad=stop_mode=add:stop_duration={TAIL}:color=black,fade=t=in:st=0:d=1.2[v0];"
               f"[2:v]format=rgba,fade=t=in:st=1.5:d=0.6:alpha=1,fade=t=out:st=4.6:d=0.6:alpha=1[cap];"
               f"[3:v]format=rgba,fade=t=in:st={te + 0.1:.3f}:d=0.3:alpha=1,fade=t=out:st={total - 0.6:.3f}:d=0.5:alpha=1[ttl];"
-              f"[v0][cap]overlay=enable='between(t,1.5,5.3)'[v1];[v1][ttl]overlay=enable='gte(t,{te + 0.1:.3f})'[v];"
+              f"[4:v]format=rgba,fade=t=in:st={ia:.3f}:d=0.8:alpha=1,fade=t=out:st={max(0, ib - 0.8):.3f}:d=0.8:alpha=1[itl];"
+              f"[v0][cap]overlay=enable='between(t,1.5,5.3)'[v1];[v1][ttl]overlay=enable='gte(t,{te + 0.1:.3f})'[v2];"
+              f"[v2][itl]overlay=enable='between(t,{ia:.3f},{ib:.3f})'[v];"
               f"[1:a]atrim=0:{total:.3f},afade=t=out:st={total - 0.4:.3f}:d=0.4[a]")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", cat, "-i", a.song,
                         "-loop", "1", "-framerate", str(FPS), "-t", f"{total:.3f}", "-i", cap,
+                        "-loop", "1", "-framerate", str(FPS), "-t", f"{total:.3f}", "-i", title,
                         "-loop", "1", "-framerate", str(FPS), "-t", f"{total:.3f}", "-i", title,
                         "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
                         "-c:v", "libx264", "-preset", "medium", "-crf", "16" if a.lyrics else "19", "-maxrate", "16M" if a.lyrics else "10M", "-bufsize", "20M",

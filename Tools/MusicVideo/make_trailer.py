@@ -88,6 +88,9 @@ def title_png(path, big, small):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if EDIT.get("lyric_style", {}).get("look") == "neon":
         sp = word_sprite(big.lower(), True)
+        if sp.width > W - 40:  # keep the title inside a narrow (vertical) frame
+            k = (W - 40) / sp.width
+            sp = sp.resize((int(sp.width * k), int(sp.height * k)), Image.LANCZOS)
         im.paste(sp, ((W - sp.width) // 2, (H - sp.height) // 2), sp)
         im.save(path)
         return

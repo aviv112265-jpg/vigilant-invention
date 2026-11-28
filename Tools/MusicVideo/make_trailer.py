@@ -77,8 +77,13 @@ def render_shot(job):
 
 
 def title_png(path, big, small):
-    """End title: original lettering, sunset gradient."""
+    """End title: original lettering, sunset gradient (or the neon look, if the edit uses it)."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if EDIT.get("lyric_style", {}).get("look") == "neon":
+        sp = word_sprite(big.lower(), True)
+        im.paste(sp, ((W - sp.width) // 2, (H - sp.height) // 2), sp)
+        im.save(path)
+        return
     f1 = ImageFont.truetype(FONT, 190)
     mask = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(mask)
@@ -114,20 +119,36 @@ def caption_png(path, text):
 
 
 def word_sprite(text, hook):
-    """One lyric word: white (or sunset gradient for the hook) with a soft dark shadow."""
-    f = ImageFont.truetype(FONT, 230 if hook else 170)
+    """One lyric word. Default look: white (sunset gradient for the hook) with a soft dark shadow.
+    With "lyric_style": {"look": "neon", ...} in the edit file: a lit neon tube, a bright core
+    with a coloured glow around it (font, size, hook_size, color, hook_color as RGB)."""
+    st = EDIT.get("lyric_style", {})
+    font = os.path.join(os.path.dirname(FONT), st["font"]) if st.get("font") else FONT
+    f = ImageFont.truetype(font, st.get("hook_size", 230) if hook else st.get("size", 170))
     box = f.getbbox(text)
-    pad = 40
+    pad = 90 if st.get("look") == "neon" else 40
     w, h = box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2
     mask = Image.new("L", (w, h), 0)
     ImageDraw.Draw(mask).text((pad - box[0], pad - box[1]), text, font=f, fill=255)
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    if st.get("look") == "neon":
+        col = tuple(st.get("hook_color" if hook else "color", [80, 220, 255]))
+        dark = mask.filter(ImageFilter.GaussianBlur(26)).point(lambda v: min(255, int(v * 1.5)))
+        im.paste((0, 0, 0, 255), (0, 0), dark)  # a pool of dark so the glow reads on bright shots
+        for radius, gain in ((34, 1.1), (14, 1.5), (5, 2.0)):  # wide haze, glow, hot edge
+            glow = mask.filter(ImageFilter.GaussianBlur(radius)).point(lambda v, g=gain: min(255, int(v * g)))
+            layer = Image.new("RGBA", (w, h), col + (0,))
+            layer.putalpha(glow)
+            im = Image.alpha_composite(im, layer)
+        core = Image.new("RGBA", (w, h), tuple(int(255 - (255 - c) * 0.18) for c in col) + (0,))
+        core.putalpha(mask)
+        return Image.alpha_composite(im, core)
     fill = Image.new("RGBA", (w, h), (255, 255, 255, 255))
     if hook:
         d = ImageDraw.Draw(fill)
         for y in range(h):
             t = min(1, max(0, (y - pad) / max(1, h - 2 * pad)))
             d.line([(0, y), (w, y)], fill=(255, int(215 - 135 * t), int(80 + 120 * t), 255))
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     shadow = mask.filter(ImageFilter.GaussianBlur(14)).point(lambda v: min(255, int(v * 1.6)))
     im.paste((0, 0, 0, 255), (0, 6), shadow)
     im.paste(fill, (0, 0), mask)
@@ -141,7 +162,12 @@ def burn_lyrics(master, words_path, out):
     words = json.load(open(words_path, encoding="utf-8"))
     for w, nxt in zip(words, words[1:] + [None]):
         w["out"] = w["end"] if "end" in w else min(w["t"] + 0.9, nxt["t"] if nxt else 1e9)
-        w["im"] = word_sprite(w["w"].upper(), w.get("hook"))
+        case = EDIT.get("lyric_style", {}).get("case", "upper")
+        text = w["w"].upper() if case == "upper" else w["w"]
+        if case == "lower":  # all lower case, except the word I
+            text = text.lower()
+            text = "I" + text[1:] if text == "i" or text.startswith("i'") else text
+        w["im"] = word_sprite(text, w.get("hook"))
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", master, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                            stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
@@ -191,9 +217,15 @@ def main():
     ap.add_argument("clips")
     ap.add_argument("out")
     ap.add_argument("--sheet")
-    ap.add_argument("--lyrics", help="per-word timings json (see toma_timing.py)")
+    ap.add_argument("--lyrics", help="per-word timings json (see lyrics_timing.py)")
+    ap.add_argument("--master", help="keep the cut without lyrics here; if it exists already, reuse it "
+                                     "and only burn the lyrics (restyling text needs no re-render)")
     a = ap.parse_args()
     load_edit(a.edit)
+    if a.master and a.lyrics and os.path.exists(a.master):
+        burn_lyrics(a.master, a.lyrics, a.out)
+        print("wrote", a.out, "(lyrics over the existing master)")
+        return
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(a.out))) as tmp:
         jobs, beat = [], 0.0
         for k, (name, tin, beats, o) in enumerate(SHOTS):
@@ -226,6 +258,7 @@ def main():
         caption_png(cap, EDIT.get("caption", ""))
         ia, ib = EDIT.get("intro_title", [0, 0])
         te = end / FPS
+        master = a.master or os.path.join(tmp, "master.mp4")
         total = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                       a.song], capture_output=True, text=True).stdout)
         TAIL = total - te  # black under the end title, to the end of the song
@@ -243,9 +276,9 @@ def main():
                         "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{total:.3f}",
                         "-c:v", "libx264", "-preset", "medium", "-crf", "16" if a.lyrics else "19", "-maxrate", "16M" if a.lyrics else "10M", "-bufsize", "20M",
                         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart",
-                        os.path.join(tmp, "master.mp4") if a.lyrics else a.out], check=True)
+                        master if a.lyrics else a.out], check=True)
         if a.lyrics:
-            burn_lyrics(os.path.join(tmp, "master.mp4"), a.lyrics, a.out)
+            burn_lyrics(master, a.lyrics, a.out)
     print(f"wrote {a.out}: {len(SHOTS)} shots, {total:.1f}s")
 
 

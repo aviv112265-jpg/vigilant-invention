@@ -2,6 +2,23 @@
 "beat": 0.47615,
 "t0": 0.0233,
 "grade": "eq=saturation=1.22:contrast=1.12:gamma=0.97,colorbalance=bs=0.05:rh=0.03:bh=0.02,unsharp=5:5:0.5,vignette=PI/4.5,noise=alls=6:allf=t",
+"lyric_style": {
+"look": "neon",
+"font": "TiltNeon-Regular.ttf",
+"size": 190,
+"hook_size": 235,
+"case": "lower",
+"color": [
+70,
+225,
+255
+],
+"hook_color": [
+255,
+70,
+170
+]
+},
 "title": "WHERE ARE YOU",
 "subtitle": "",
 "caption": "",

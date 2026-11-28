@@ -75,5 +75,8 @@ print(json.dumps(dict(
     beat=BEAT, t0=T0,
     grade=("eq=saturation=1.22:contrast=1.12:gamma=0.97,colorbalance=bs=0.05:rh=0.03:bh=0.02,"
            "unsharp=5:5:0.5,vignette=PI/4.5,noise=alls=6:allf=t"),
+    # lyrics as a lit neon sign: cyan tube, hot pink for "where are you" / "there you are"
+    lyric_style=dict(look="neon", font="TiltNeon-Regular.ttf", size=190, hook_size=235, case="lower",
+                     color=[70, 225, 255], hook_color=[255, 70, 170]),
     title="WHERE ARE YOU", subtitle="", caption="", intro_title=[0, 0],  # the sung "Where are you" appears there as lyrics instead
     shots=[list(s) for _, shots in sections for s in shots]), indent=0))

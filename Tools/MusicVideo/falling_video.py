@@ -32,7 +32,9 @@ CX, CY = W // 2, H // 2
 # sky colours (top, middle, bottom) for the moods of the song
 SKY = {
     "night": ((8, 10, 38), (38, 26, 92), (118, 52, 122)),
-    "rush": ((30, 14, 72), (150, 44, 124), (255, 128, 112)),
+    "volt_a": ((16, 0, 54), (112, 0, 168), (255, 30, 150)),
+    "volt_b": ((0, 6, 48), (0, 70, 190), (0, 226, 255)),
+    "grid": ((8, 0, 34), (64, 0, 112), (250, 70, 160)),
     "deep": ((6, 9, 34), (28, 30, 98), (92, 62, 142)),
     "still": ((18, 28, 80), (70, 92, 164), (196, 156, 196)),
     "dawn": ((62, 84, 176), (250, 146, 122), (255, 218, 152)),
@@ -50,35 +52,51 @@ def lerp(a, b, t):
 
 # ------------------------------------------------------------------ story
 class Story:
+    """Everything that changes over the song, per frame, from the story file:
+    {"beat": s, "t0": s, "space": [from, to], "builds": [[from, to]...], "drops": [[from, to]...],
+     "grid": [from, to], "bridge": [from, to], "final": s, "outro": s}"""
+
     def __init__(self, f, story):
         n = f["n"]
         t = np.arange(n) / FPS
-        self.n, self.dur = n, n / FPS
-        ch = story.get("choruses", [])
+        self.n, self.dur, self.t = n, n / FPS, t
+        self.beat, self.t0 = story.get("beat", 0.5), story.get("t0", 0.0)
         b0, b1 = story.get("bridge", [self.dur * 0.62, self.dur * 0.75])
         fin = story.get("final", self.dur * 0.76)
-        self.bridge, self.final = (b0, b1), fin
+        self.final = fin
+        self.look = story.get("look", "classic")
         self.space = story.get("space", [self.dur * 0.12, self.dur * 0.22])  # leaving space: from, to
-        rush = np.zeros(n)
-        for a, b in ch:
-            rush = np.maximum(rush, [smooth(a - 1.0, a + 0.4, x) * (1 - smooth(b - 0.3, b + 1.5, x)) for x in t])
-        self.rush = rush
-        self.still = np.array([smooth(b0 - 1.5, b0 + 1.5, x) * (1 - smooth(fin - 2.0, fin + 0.3, x)) for x in t])
-        self.dawn = np.array([smooth(fin - 2.5, fin + 4.0, x) for x in t])
+        self.drops = story.get("drops", [])
+        warp, flash, build = np.zeros(n), np.zeros(n), np.zeros(n)
+        for a, b in self.drops:  # a drop slams in, and lets go quickly
+            warp = np.maximum(warp, [smooth(a - 0.05, a + 0.08, x) * (1 - smooth(b - 0.1, b + 0.5, x)) for x in t])
+            flash = np.maximum(flash, np.where(t >= a, np.exp(-(t - a) / 0.22), 0))
+        for a, b in story.get("builds", []):  # the riser before a drop: slow, then everything at once
+            build = np.maximum(build, np.where((t >= a) & (t < b), np.clip((t - a) / (b - a), 0, 1) ** 2.2, 0))
+        g0, g1 = story.get("grid", [0, 0])
+        self.warp, self.flash, self.build = warp, flash, build
+        self.grid = np.array([smooth(g0 - 0.3, g0 + 0.3, x) * (1 - smooth(g1 - 0.3, g1 + 0.6, x)) for x in t])
+        self.still = np.array([smooth(b0 - 0.6, b0 + 1.2, x) * (1 - smooth(b1 - 1.0, b1 + 0.2, x)) for x in t])
+        self.dawn = np.array([smooth(story.get("outro", self.dur - 6) - 1.0, story.get("outro", self.dur - 6) + 4.0, x) for x in t])
         self.together = np.array([smooth(b0 + (b1 - b0) * 0.35, b1 - 0.5, x) for x in t])  # she arrives
         self.hold = np.array([smooth(b1 - 2.5, b1 + 0.5, x) for x in t])  # hands meet
-        kick = f["kick"]
-        speed = (0.55 + 1.7 * rush + 0.9 * self.dawn + 0.35 * kick * (rush + self.dawn)) * (1 - 0.9 * self.still)
+        self.kick = f["kick"]
+        bp = ((t - self.t0) / self.beat) % 1.0
+        self.bp, self.nb = bp, np.floor((t - self.t0) / self.beat).astype(int)
+        energy = np.maximum(warp, 0.6 * self.grid)
+        self.pulse = np.exp(-bp * 4.5) * np.maximum(energy, 0.35 * np.clip(self.kick, 0, 1)) * (1 - 0.9 * self.still)
+        speed = (0.5 + 2.6 * warp + 1.2 * self.grid + 1.6 * build + 0.5 * self.pulse) * (1 - 0.93 * self.still)
         self.fall = np.cumsum(speed) / FPS  # how far he has fallen
-        self.kick = kick
-        self.t = t
+        self.wp = np.cumsum(0.75 * warp + 0.5 * self.pulse * warp + 0.30 * build + 0.04) / FPS  # travel down the tunnel
 
     def sky(self, i):
-        r, s, d = self.rush[i], self.still[i], self.dawn[i]
-        late = smooth(self.dur * 0.38, self.dur * 0.5, self.t[i])
+        t = self.t[i]
+        late = smooth(self.dur * 0.38, self.dur * 0.5, t)
         base = [lerp(a, b, late) for a, b in zip(SKY["night"], SKY["deep"])]
-        for key, k in (("rush", r), ("still", s), ("dawn", d)):
-            base = [lerp(a, b, k) for a, b in zip(base, SKY[key])]
+        bar = (self.nb[i] // 4) % 2  # the drop flips between two electric palettes every bar
+        hot = SKY["volt_a"] if bar == 0 else SKY["volt_b"]
+        for key, k in ((hot, self.warp[i]), (SKY["grid"], self.grid[i]), (SKY["still"], self.still[i]), (SKY["dawn"], self.dawn[i])):
+            base = [lerp(a, b, k) for a, b in zip(base, key)]
         return base
 
 
@@ -115,6 +133,7 @@ class Assets:
         self.stars = rng.random((230, 4))
         self.wind = rng.random((46, 4))
         self.hearts = rng.random((34, 5))
+        self.rays = rng.random((300, 5))  # tunnel streaks: angle, start, speed, colour, width
         hm = Image.new("L", (160, 160), 0)  # a heart
         d = ImageDraw.Draw(hm)
         d.ellipse([18, 22, 86, 90], fill=255)
@@ -306,30 +325,37 @@ def put_figure(img, sprite, x, y, tint, k):
 
 
 # ------------------------------------------------------------------ frame
+NEON = ((60, 240, 255), (255, 60, 220), (255, 255, 255), (150, 90, 255), (255, 210, 80))
+
+
 def frame(i, st, A):
     t = i / FPS
-    fall = float(st.fall[i])
-    rush, still, dawn, kick = float(st.rush[i]), float(st.still[i]), float(st.dawn[i]), float(st.kick[i])
+    fall, wp = float(st.fall[i]), float(st.wp[i])
+    warp, build, grid = float(st.warp[i]), float(st.build[i]), float(st.grid[i])
+    still, dawn, kick = float(st.still[i]), float(st.dawn[i]), float(st.kick[i])
+    pulse, bp, nb = float(st.pulse[i]), float(st.bp[i]), int(st.nb[i])
+    final = t >= st.final
     top, mid, bot = st.sky(i)
+    space = 1 - smooth(st.space[0], st.space[1], t)
+    top, mid, bot = (lerp(c_, k_, space * 0.8) for c_, k_ in zip((top, mid, bot), ((2, 3, 12), (6, 8, 30), (14, 16, 52))))
     g = np.linspace(0, 1, H, dtype=np.float32)[:, None]
     col = np.where(g < 0.55, np.array(top, np.float32) + (np.array(mid, np.float32) - np.array(top, np.float32)) * (g / 0.55),
                    np.array(mid, np.float32) + (np.array(bot, np.float32) - np.array(mid, np.float32)) * ((g - 0.55) / 0.45))
     img = Image.fromarray(np.broadcast_to(col[:, None, :], (H, W, 3)).astype(np.uint8))
     d = ImageDraw.Draw(img)
+    C = lambda c_: tuple(int(max(0, min(255, v))) for v in c_)
     light = lerp(lerp(bot, (255, 255, 255), 0.45), (255, 240, 220), dawn)
-    night = max(0.0, 1 - 1.3 * dawn) * (1 - 0.45 * rush)
-    space0 = 1 - smooth(st.space[0], st.space[1], t)
-    top, mid, bot = (lerp(c_, k_, space0 * 0.8) for c_, k_ in zip((top, mid, bot), ((2, 3, 12), (6, 8, 30), (14, 16, 52))))
+    night = max(0.0, 1 - 1.3 * dawn) * (1 - 0.7 * warp)
 
-    for sx, sy, sz, ph in A.stars:  # stars drift up slowly
+    for sx, sy, sz, ph in A.stars:  # stars; in the build-up they stretch into streaks
         y = (sy * (H + 40) - fall * 22) % (H + 40) - 20
         a = night * (0.35 + 0.65 * sz) * (0.7 + 0.3 * math.sin(t * (1 + 3 * ph) + ph * 30))
         if a > 0.03:
             r = 1.0 + 1.8 * sz
             c0 = top if y < H * 0.5 else mid
-            d.ellipse([sx * W - r, y - r, sx * W + r, y + r], fill=tuple(int(v) for v in lerp(c0, (255, 250, 235), a)))
-
-    space = 1 - smooth(st.space[0], st.space[1], t)
+            if build > 0.02:
+                d.line([(sx * W, y), (sx * W, y + 6 + 260 * build * (0.3 + sz))], fill=C(lerp(c0, (255, 250, 235), a)), width=2)
+            d.ellipse([sx * W - r, y - r, sx * W + r, y + r], fill=C(lerp(c0, (255, 250, 235), a)))
 
     def clouds(front):
         for items, speed, fr in A.layers:
@@ -339,10 +365,12 @@ def frame(i, st, A):
                 span = H + sp.height + 80
                 y = H + 40 - (y0 * span + fall * speed) % span
                 x = x0 * W - sp.width * 0.3 + math.sin(t * 0.12 + y0 * 9) * 40
-                c0 = lerp(mid, light, 0.35 + 0.5 * tint)
-                if space > 0.01:
-                    sp = sp.point([int(v * (1 - space)) for v in range(256)])
-                img.paste(tuple(int(v) for v in c0), (int(x), int(y)), sp)
+                k = (1 - space) * (1 - 0.75 * warp) * (1 - 0.6 * grid)
+                if k < 0.04:
+                    continue
+                if k < 0.98:
+                    sp = sp.point([int(v * k) for v in range(256)])
+                img.paste(C(lerp(mid, light, 0.35 + 0.5 * tint)), (int(x), int(y)), sp)
 
     if space > 0.01:  # the opening: still above the Earth
         R = 2600
@@ -350,64 +378,149 @@ def frame(i, st, A):
         for k, cc in enumerate(((70, 130, 235), (52, 104, 214), (36, 84, 188), (26, 66, 160))):  # atmosphere, then sea
             rr = R + 26 - k * 14
             c1 = lerp(top if ey < H * 0.5 else mid, cc, space * (0.55 + 0.15 * k))
-            d.ellipse([CX - rr, ey + k * 9, CX + rr, ey + k * 9 + 2 * rr], fill=tuple(int(v) for v in c1))
+            d.ellipse([CX - rr, ey + k * 9, CX + rr, ey + k * 9 + 2 * rr], fill=C(c1))
         for q in range(26):  # cloud bands on the globe
             a = -1.1 + q * 0.085 + 0.004 * t
             x, y = CX + R * math.sin(a) * 0.98, ey + 60 + R - R * math.cos(a) * 0.985 + 26 * math.sin(q * 2.3)
             wq = 90 + 70 * math.sin(q * 1.7) ** 2
-            d.ellipse([x - wq, y - 9, x + wq, y + 9], fill=tuple(int(v) for v in lerp((52, 104, 214), (235, 240, 255), 0.75 * space)))
+            d.ellipse([x - wq, y - 9, x + wq, y + 9], fill=C(lerp((52, 104, 214), (235, 240, 255), 0.75 * space)))
 
     clouds(0)
 
+    if grid > 0.02:  # second verse: a neon grid rushing up from below, a striped sun on the horizon
+        y0 = H * 0.58
+        sun = 250
+        for k in range(sun * 2):
+            yy = y0 - sun + k
+            if yy > y0 or (k > sun * 0.9 and (k // 14) % 2):
+                continue
+            hw = math.sqrt(max(0, sun * sun - (k - sun) ** 2))
+            d.line([(CX - hw, yy), (CX + hw, yy)], fill=C(lerp(mid, lerp((255, 220, 90), (255, 60, 160), k / (sun * 1.2)), grid)))
+        d.rectangle([0, y0, W, H], fill=C(lerp(mid, (14, 0, 40), grid)))
+        gc = lerp((255, 60, 200), (255, 255, 255), 0.5 * pulse)
+        for k in range(18):
+            u = ((k + fall * 1.4) % 18) / 18
+            yy = y0 + (H - y0) * u ** 2.4
+            d.line([(0, yy), (W, yy)], fill=C(lerp((14, 0, 40), gc, grid * (0.25 + 0.75 * u))), width=1 + int(3 * u))
+        for j in range(-14, 15):
+            d.line([(CX + j * 26, y0), (CX + j * 330, H)], fill=C(lerp((14, 0, 40), gc, grid * 0.7)), width=2)
+
     for wx, wy, wl, ws in A.wind:  # wind streaks rushing up past him
-        a = (0.10 + 0.22 * ws) * (0.35 + 0.9 * rush + 0.6 * dawn + 0.3 * kick) * (1 - 0.9 * still)
+        a = (0.10 + 0.22 * ws) * (0.35 + 0.6 * dawn + 0.8 * grid + 0.3 * kick) * (1 - 0.9 * still) * (1 - warp)
         if a < 0.03:
             continue
         y = H + 300 - (wy * (H + 600) + fall * (1500 + 900 * ws)) % (H + 600)
-        ln = 60 + 190 * wl
-        x = wx * W
-        d.line([(x, y), (x, y + ln)], fill=tuple(int(v) for v in lerp(mid, (255, 255, 255), a)), width=2)
+        d.line([(wx * W, y), (wx * W, y + 60 + 190 * wl)], fill=C(lerp(mid, (255, 255, 255), a)), width=2)
+
+    tun = max(warp, 0.55 * build)
+    if tun > 0.02:  # the drop: a tunnel of light streaming out from the centre
+        for ang, r0, spd, hue, wd in A.rays:
+            r = (r0 + wp * (0.6 + 1.2 * spd)) % 1.0
+            rad = 60 + r ** 1.7 * 1250
+            ln = (30 + 520 * r) * (0.25 + 0.75 * warp + 0.4 * pulse)
+            ca, sa = math.cos(ang * 6.2832), math.sin(ang * 6.2832)
+            c0 = NEON[int(hue * 3.999)] if warp > 0.3 else (255, 250, 235)
+            d.line([(CX + ca * rad, CY + sa * rad * 0.8), (CX + ca * (rad + ln), CY + sa * (rad + ln) * 0.8)],
+                   fill=C(lerp(mid, c0, tun * (0.25 + 0.75 * r))), width=1 + int(3.5 * wd * r))
+    if warp > 0.3:
+        for k in range(2):  # a shock wave off every beat, and the echo of the one before
+            q = bp + k
+            rr = 90 + q * 620
+            a = warp * max(0.0, 1 - q / 1.8)
+            c0 = NEON[(nb - k) % 2]
+            d.ellipse([CX - rr, CY - rr * 0.8, CX + rr, CY + rr * 0.8], outline=C(lerp(mid, c0, a)), width=max(1, int(12 * (1 - q / 2))))
+        if nb % 2 == 0 and bp < 0.24:  # lightning on every other beat
+            rng = np.random.default_rng(nb)
+            for _ in range(2):
+                side = rng.random() < 0.5
+                x, y = (rng.uniform(0, W), -10.0) if side else ((-10.0 if rng.random() < 0.5 else W + 10.0), rng.uniform(0, H))
+                tx, ty = CX + rng.uniform(-260, 260), CY + rng.uniform(-200, 200)
+                pts = [(x, y)]
+                for q in range(1, 9):
+                    u = q / 8
+                    pts.append((x + (tx - x) * u + rng.uniform(-60, 60) * (1 - u), y + (ty - y) * u + rng.uniform(-60, 60) * (1 - u)))
+                a = 1 - bp / 0.24
+                d.line(pts, fill=C(lerp(mid, (150, 120, 255), a)), width=11, joint="curve")
+                d.line(pts, fill=C(lerp(mid, (255, 255, 255), a)), width=4, joint="curve")
 
     # the two of them
     tog, hold = float(st.together[i]), float(st.hold[i])
     enter = smooth(1.0, 6.0, t)
-    lean = -88 + 9 * math.sin(t * 0.45) + 5 * math.sin(t * 1.07 + 1) + 82 * hold  # on his back -> upright
-    arm = 96 - 14 * hold
-    legs = 78 - 46 * hold
+    solo = 1 - hold
+    tumble = 90 * (nb + 1 - (1 - bp) ** 3) * warp * solo  # in the drop he snaps a quarter turn on every beat
+    lean = -88 + 9 * math.sin(t * 0.45) + 5 * math.sin(t * 1.07 + 1) + 82 * hold + tumble
+    arm = 96 - 14 * hold + 14 * pulse
+    legs = 78 - 46 * hold + 10 * pulse
     sway = (1 - 0.7 * hold)
     hx = CX + sway * (46 * math.sin(t * 0.31) + 18 * math.sin(t * 0.83)) - 205 * hold
-    hy = -420 + (CY + 20 + 420) * enter + sway * 24 * math.sin(t * 0.52 + 2) + 10 * kick * rush
-    spin = 7 * math.sin(t * 0.38) * hold
-    tint = tuple(int(v) for v in lerp(mid, bot, 0.5))
+    hy = -420 + (CY + 20 + 420) * enter + sway * 24 * math.sin(t * 0.52 + 2) + 26 * pulse
+    spin = (7 * math.sin(t * 0.38) + 10 * math.sin((nb + bp) * math.pi / 2) * warp) * hold
+    tint = C(lerp(mid, bot, 0.5))
     tk = 0.30 - 0.14 * dawn  # how much of the sky's colour falls on the suits
     gold = lerp((250, 190, 90), (255, 225, 170), dawn)
-    him = figure(t, lean + spin, arm, legs, seed=0.0, size=1.2,
-                 visor=((30, 40, 90), tuple(int(v) for v in gold)))
+    big = 1 + 0.06 * pulse
+    him = figure(t, lean + spin, arm, legs, seed=0.0, size=1.2 * big, visor=((30, 40, 90), C(gold)), look=st.look)
+    figs = []
     if tog > 0.01:
         gx = CX + 205 + 520 * (1 - tog) ** 1.5 + 150 * (1 - hold) * tog
-        gy = CY + 20 - 760 * (1 - tog) ** 1.3 + 22 * math.sin(t * 0.47)
-        her = figure(t, -30 * (1 - hold) - spin, 96 - 14 * hold, 40 - 12 * hold, flip=True, seed=2.3, size=1.08,
-                     accent=(255, 96, 160), visor=((70, 30, 80), (255, 170, 200)))
-        put_figure(img, her, gx, gy, tint, tk)
-    put_figure(img, him, hx, hy, tint, tk)
+        gy = CY + 20 - 760 * (1 - tog) ** 1.3 + 22 * math.sin(t * 0.47) + 26 * pulse
+        her = figure(t, -30 * (1 - hold) - spin, 96 - 14 * hold + 14 * pulse, 40 - 12 * hold, flip=True, seed=2.3,
+                     size=1.08 * big, accent=(255, 96, 160), visor=((70, 30, 80), (255, 170, 200)), look=st.look)
+        figs.append((her, gx, gy))
+    figs.append((him, hx, hy))
+    if warp > 0.3:  # speed ghosts streaming up behind them
+        for sp, x, y in figs:
+            al = sp.getchannel("A")
+            for k, c0 in ((2, NEON[1]), (1, NEON[0])):
+                img.paste(c0, (int(x - sp.width / 2), int(y - sp.height / 2 - k * (46 + 40 * pulse))), al.point([int(v * 0.16 * (3 - k) * warp) for v in range(256)]))
+    for sp, x, y in figs:
+        put_figure(img, sp, x, y, tint, tk)
 
-    for hxr, hyr, hs, hph, hsp in A.hearts:  # hearts, in the choruses and at the end
-        a = max(rush, dawn) * (0.45 + 0.55 * hs)
+    if warp > 0.3 and final:  # the last drop: a firework off every beat
+        for k in range(2):
+            rng = np.random.default_rng(1000 + nb - k)
+            q = bp + k
+            cx, cy = rng.uniform(140, W - 140), rng.uniform(90, H - 90)
+            if abs(cx - CX) < 420 and abs(cy - CY) < 260:
+                cx += 520 * (1 if cx > CX else -1)
+            c0 = NEON[int(rng.integers(0, 5))]
+            for j in range(34):
+                an = j / 34 * 6.2832
+                rr = 250 * (1 - (1 - min(1, q / 1.6)) ** 2.4)
+                px, py = cx + math.cos(an) * rr, cy + math.sin(an) * rr + 40 * (q / 1.6) ** 2
+                sz = 6 * max(0.0, 1 - q / 1.7)
+                if sz > 0.6:
+                    d.ellipse([px - sz, py - sz, px + sz, py + sz], fill=C(lerp(mid, c0, max(0.0, 1 - q / 1.8))))
+    for hxr, hyr, hs, hph, hsp in A.hearts:  # hearts, once they are together
+        a = max(warp if final else 0.0, dawn, hold * 0.7) * (0.45 + 0.55 * hs)
         if a < 0.04:
             continue
         sp = A.heart[int(hs * 3.99)]
         y = H + 120 - (hyr * (H + 240) + fall * (380 + 420 * hsp)) % (H + 240)
         x = hxr * W + math.sin(t * (0.6 + hph) + hph * 20) * 46
-        img.paste(tuple(int(v) for v in lerp((255, 96, 128), (255, 190, 170), dawn * 0.5)),
-                  (int(x), int(y)), sp.point([int(v * a) for v in range(256)]))
+        img.paste(C(lerp((255, 80, 150), (255, 190, 170), dawn * 0.5)), (int(x), int(y)), sp.point([int(v * a) for v in range(256)]))
 
     clouds(1)
 
-    out = np.asarray(img).astype(np.float32) * A.vig
-    out *= 1 + 0.06 * kick * (rush + dawn)
-    fade = min(1.0, t / 2.5, (st.dur - t) / 3.0)
-    white = smooth(st.dur - 6.0, st.dur - 2.5, t) * 0.0
-    out = out * max(0.0, fade) + white
+    # the camera: punches in and shakes on the beat, harder as the build-up peaks
+    amp = pulse + 0.5 * build * (0.5 + 0.5 * math.sin(t * 50))
+    if amp > 0.02:
+        rng = np.random.default_rng(i)
+        z = 1 + 0.055 * pulse + 0.02 * build
+        ox, oy = (rng.uniform(-1, 1) * 14 * amp, rng.uniform(-1, 1) * 14 * amp)
+        img = img.transform((W, H), Image.AFFINE, (1 / z, 0, CX - CX / z + ox, 0, 1 / z, CY - CY / z + oy), Image.BILINEAR)
+    out = np.asarray(img)
+    k = int(2 * warp + 9 * pulse * warp + 5 * build)
+    if k:  # colour fringes
+        out = np.stack([np.roll(out[:, :, 0], k, axis=1), out[:, :, 1], np.roll(out[:, :, 2], -k, axis=1)], axis=2)
+    out = out.astype(np.float32) * A.vig
+    out *= 1 + 0.16 * pulse
+    out += float(st.flash[i]) * np.array([150, 160, 190], np.float32)  # the drop lands
+    dark = 1.0
+    for a_, b_ in st.drops:  # a breath of black just before it
+        if b_ > a_ and a_ - 0.22 <= t < a_:
+            dark = 0.12
+    out *= dark * max(0.0, min(1.0, t / 2.5, (st.dur - t) / 3.0))
     return np.clip(out, 0, 255).astype(np.uint8)
 
 

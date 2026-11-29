@@ -223,6 +223,8 @@ def burn_lyrics(master, words_path, out):
                     continue
                 q = min(1.0, p) - 1
                 scale = (0.5 + 0.5 * (1 + 3.2 * q ** 3 + 2.2 * q ** 2)) * (1 - 0.2 * e)  # overshoot, settle
+                if EDIT.get("lyric_style", {}).get("anim") == "drop":
+                    scale = 0.88 + 0.12 * min(1.0, p)
                 if "end" in w:
                     ph = ((t - T0) / BEAT) % 1
                     scale *= 1 + 0.05 * max(0.0, 1 - ph / 0.35)
@@ -231,7 +233,11 @@ def burn_lyrics(master, words_path, out):
                 im = im.resize((max(2, int(im.width * scale)), max(2, int(im.height * scale))), Image.BILINEAR)
                 if alpha < 1:
                     im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
-                frame.paste(im, ((W - im.width) // 2, (H - im.height) // 2), im)
+                dy = 0
+                if EDIT.get("lyric_style", {}).get("anim") == "drop":  # the word falls into place, then on down
+                    ease = 1 - (1 - min(1.0, p)) ** 3
+                    dy = int(-120 * (1 - ease) + 90 * e ** 1.5)
+                frame.paste(im, ((W - im.width) // 2, (H - im.height) // 2 + dy), im)
             buf = frame.tobytes()
         enc.stdin.write(buf)
     enc.stdin.close()

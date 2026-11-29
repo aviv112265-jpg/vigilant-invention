@@ -127,14 +127,27 @@ class Assets:
 
 
 # ------------------------------------------------------------------ the figures
-def figure(t, lean, arm, legs, flip=False, seed=0.0, size=1.0, accent=(235, 70, 60), visor=((30, 40, 90), (250, 190, 90))):
+# astronaut designs: suit colour, how bulky the limbs are, helmet size, pack colour
+LOOKS = {
+    "classic": dict(suit=(238, 240, 248), bulk=1.0, helmet=62, pack=(176, 184, 206)),
+    "slim": dict(suit=(232, 234, 242), bulk=0.84, helmet=54, pack=(160, 168, 192)),
+    "orange": dict(suit=(244, 138, 44), bulk=0.95, helmet=58, pack=(96, 100, 124)),
+    "silver": dict(suit=(176, 196, 222), bulk=1.0, helmet=60, pack=(96, 112, 150)),
+}
+
+
+def figure(t, lean, arm, legs, flip=False, seed=0.0, size=1.0, accent=(235, 70, 60),
+           visor=((30, 40, 90), (250, 190, 90)), look="classic"):
     """A drawn astronaut in side view, about 470 px tall at size 1. lean: 0 upright, -90 on the
     back (limbs up). arm: angle of the reaching arm from hanging down (90 = straight ahead).
     Returns an RGBA sprite whose centre is the hip."""
     SS = 2  # supersample
-    box = int(900 * size)
+    box = int(800 * size)
     full = (box * SS, box * SS)
-    layer = {k: Image.new("L", full, 0) for k in ("pack", "body", "grey", "dark", "acc", "visor", "glint")}
+    L = LOOKS[look]
+    B = L["bulk"]
+    layer = {k: Image.new("L", full, 0) for k in ("pack", "body", "grey", "dark", "acc", "visor", "glint", "fold", "sole",
+                                                   "helmet", "blue", "earth", "metal")}
     pen = {k: ImageDraw.Draw(v) for k, v in layer.items()}
     sw = lambda a, f, p=0.0: a * math.sin(t * f + p + seed)
     hip, sh, head = (0.0, 0.0), (8.0, -156.0), (17.0, -236.0)
@@ -154,13 +167,19 @@ def figure(t, lean, arm, legs, flip=False, seed=0.0, size=1.0, accent=(235, 70, 
     def limb(k, p0, p1, w0, w1):  # a tapered, round-ended segment
         d = pen[k]
         (x0, y0), (x1, y1) = P(p0), P(p1)
-        r0, r1 = w0 * size * SS / 2, w1 * size * SS / 2
+        r0, r1 = w0 * B * size * SS / 2, w1 * B * size * SS / 2
         ln = math.hypot(x1 - x0, y1 - y0) or 1
         nx, ny = -(y1 - y0) / ln, (x1 - x0) / ln
         d.polygon([(x0 + nx * r0, y0 + ny * r0), (x1 + nx * r1, y1 + ny * r1),
                    (x1 - nx * r1, y1 - ny * r1), (x0 - nx * r0, y0 - ny * r0)], fill=255)
         d.ellipse([x0 - r0, y0 - r0, x0 + r0, y0 + r0], fill=255)
         d.ellipse([x1 - r1, y1 - r1, x1 + r1, y1 + r1], fill=255)
+
+    def band(k, p0, p1, u0, u1, w):  # a flat ring around a limb, between fractions u0 and u1 of it
+        a_, b_ = P(mid(p0, p1, u0)), P(mid(p0, p1, u1))
+        ln = math.hypot(b_[0] - a_[0], b_[1] - a_[1]) or 1
+        nx, ny = -(b_[1] - a_[1]) / ln * w * B * size * SS / 2, (b_[0] - a_[0]) / ln * w * B * size * SS / 2
+        pen[k].polygon([(a_[0] + nx, a_[1] + ny), (b_[0] + nx, b_[1] + ny), (b_[0] - nx, b_[1] - ny), (a_[0] - nx, a_[1] - ny)], fill=255)
 
     def blob(k, p, rx, ry=None):
         x, y = P(p)
@@ -176,47 +195,108 @@ def figure(t, lean, arm, legs, flip=False, seed=0.0, size=1.0, accent=(235, 70, 
         wr = polar(el, a + 16 + sw(7, 1.7, far), 70)
         limb("body", sh, el, 50, 44)
         limb("body", el, wr, 44, 38)
-        blob("grey", el, 19)
-        limb("grey", wr, polar(wr, a + 16, 8), 40, 40)  # cuff
+        band("grey", sh, el, 0.90, 1.0, 46)  # elbow ring
+        band("grey", el, wr, 0.86, 1.0, 40)  # cuff
+        for u in (0.18, 0.3, 0.72):  # creases in the fabric
+            band("fold", sh, el, u, u + 0.035, 47 - 4 * u)
+        for u in (0.25, 0.45, 0.62):
+            band("fold", el, wr, u, u + 0.04, 41)
+        blob("dark", polar(polar(wr, a + 16, 22), a + 80, 16), 9)  # thumb
+        for fa in (-16, 0, 16):  # fingers
+            limb("dark", polar(wr, a + 16, 30), polar(polar(wr, a + 16, 30), a + 16 + fa + sw(5, 2.2, fa), 22), 13, 10)
+        if not far:  # a flag patch on the shoulder
+            band("blue", sh, el, 0.12, 0.26, 30)
         blob("dark", polar(wr, a + 16, 26), 22)  # glove
         if not far:
-            limb("acc", mid(sh, el, 0.45), mid(sh, el, 0.6), 50, 49)  # stripe on the sleeve
+            band("acc", sh, el, 0.34, 0.46, 49)  # stripes on the sleeve
+            band("acc", sh, el, 0.54, 0.62, 48)
     for th, far in ((legs + 30 + sw(9, 1.25, 2.2), 1), (legs + sw(8, 1.0, 0.6), 0)):
         kn = polar(hip, th, 112)
         an = polar(kn, th - 64 + sw(8, 1.4, 1.0 + far), 100)
         limb("body", hip, kn, 62, 52)
         limb("body", kn, an, 52, 44)
-        blob("grey", kn, 22)
+        band("grey", hip, kn, 0.90, 1.0, 54)  # knee ring
+        for u in (0.2, 0.36, 0.55, 0.74):
+            band("fold", hip, kn, u, u + 0.03, 58 - 6 * u)
+        for u in (0.2, 0.42, 0.66):
+            band("fold", kn, an, u, u + 0.035, 49)
+        toe0 = polar(an, th - 64, 16)
+        band("sole", polar(toe0, th - 64, 22), polar(polar(toe0, th - 64, 22), th + 20, 40), 0.0, 1.0, 12)
+        band("metal", kn, an, 0.80, 0.86, 47)  # a metal ring above the boot
         limb("dark", an, polar(an, th - 64, 16), 48, 48)  # boot
         limb("dark", polar(an, th - 64, 16), polar(polar(an, th - 64, 16), th + 20, 34), 44, 36)
     limb("body", hip, (5, -80), 96, 100)  # torso
     limb("body", (5, -80), sh, 100, 104)
     limb("grey", (-24, -8), (30, -8), 26, 26)  # belt
     limb("grey", sh, (13, -188), 60, 60)  # neck ring
-    blob("body", head, 62)  # helmet
-    blob("visor", (head[0] + 20, head[1] + 2), 41, 36)
-    blob("glint", (head[0] + 36, head[1] - 12), 10, 6)
-    limb("acc", (34, -128), (46, -128), 22, 22)  # chest panel
-    limb("grey", (34, -98), (46, -98), 16, 16)
+    blob("body", head, L["helmet"])  # helmet
+    blob("helmet", head, L["helmet"])
+    band("metal", sh, (13, -188), 0.55, 0.8, 62 / B)  # the bright neck ring
+    for kx in (22, 30, 38):  # knobs on the chest panel
+        blob("dark", (kx, -104), 3.2)
+    limb("pack", (-52, -182), (-52, -176), 34, 34)  # a box on top of the pack
+    blob("earth", (head[0] + 14, head[1] + 44), 46, 30)  # the Earth, mirrored low in the visor
+    for yy in (-64, -44, -24):  # creases across the torso
+        band("fold", (-40, yy), (44, yy + 4), 0.0, 1.0, 5)
+    band("fold", (-74, -150), (-30, -150), 0.0, 1.0, 5)  # seams on the pack
+    band("fold", (-74, -100), (-30, -100), 0.0, 1.0, 5)
+    pts = [P((30, -100)), P((48, -60)), P((20, -30)), P((-30, -40))]  # a hose from the chest panel to the pack
+    pen["grey"].line(pts, fill=255, width=int(9 * size * SS), joint="curve")
+    blob("visor", (head[0] + 20 * L["helmet"] / 62, head[1] + 2), 41 * L["helmet"] / 62, 36 * L["helmet"] / 62)
+    blob("glint", (head[0] + 38, head[1] - 14), 11, 5)
+    blob("glint", (head[0] + 46, head[1] - 2), 4, 3)
+    band("grey", (30, -138), (30, -92), 0.0, 1.0, 34)  # chest panel, with a coloured light
+    band("acc", (30, -132), (30, -118), 0.0, 1.0, 22)
 
+    # the shapes were drawn large for smooth edges; shade them at final size (much faster)
+    layer = {k: v.resize((box, box), Image.LANCZOS) for k, v in layer.items()}
     union = layer["pack"]
     for k in ("body", "grey", "dark"):
         union = ImageChops.lighter(union, layer[k])
-    sp = Image.new("RGBA", full, (0, 0, 0, 0))
-    sp.paste((22, 20, 52, 255), (0, 0), union.filter(ImageFilter.MaxFilter(4 * SS + 1)))  # outline
-    sp.paste((196, 202, 222, 255), (0, 0), layer["pack"])
-    sp.paste((240, 242, 250, 255), (0, 0), layer["body"])
-    o = int(9 * size * SS)
-    shade = ImageChops.subtract(layer["body"], ImageChops.offset(layer["body"], -o, -o)).filter(ImageFilter.GaussianBlur(3))
-    sp.paste((168, 178, 214, 255), (0, 0), shade.point(lambda v: int(v * 0.9)))  # shadow on the far side
-    sp.paste((126, 134, 160, 255), (0, 0), layer["grey"])
-    sp.paste((70, 76, 104, 255), (0, 0), layer["dark"])
+    g = lambda r: ImageFilter.GaussianBlur(r * size)
+    off = lambda m, dx, dy: ImageChops.offset(m, int(round(dx * size)), int(round(dy * size)))
+    sp = Image.new("RGBA", (box, box), (0, 0, 0, 0))
+    sp.paste((30, 30, 62, 255), (0, 0), union.filter(ImageFilter.MaxFilter(3)))  # a thin outline
+    suit = L["suit"]
+    mul = lambda c_, k_, add=(0, 0, 0): tuple(int(min(255, c_[i] * k_ + add[i])) for i in range(3)) + (255,)
+    sp.paste(L["pack"] + (255,), (0, 0), layer["pack"])
+    sp.paste(suit + (255,), (0, 0), layer["body"])
+    body = layer["body"]
+    # volume: light from the upper left, so a broad soft shadow and a tighter one on the far side
+    broad = ImageChops.subtract(body, off(body, -20, -24)).filter(g(9))
+    sp.paste(mul(suit, 0.62, (4, 10, 30)), (0, 0), ImageChops.multiply(broad, body).point(lambda v: int(v * 0.85)))
+    tight = ImageChops.subtract(body, off(body, -7, -8)).filter(g(2.5))
+    sp.paste(mul(suit, 0.45, (4, 12, 36)), (0, 0), ImageChops.multiply(tight, body).point(lambda v: int(v * 0.8)))
+    lit = ImageChops.subtract(body, off(body, 9, 10)).filter(g(3))
+    sp.paste(mul(suit, 0.55, (116, 116, 116)), (0, 0), ImageChops.multiply(lit, body).point(lambda v: int(v * 0.9)))
+    sp.paste(mul(suit, 0.6, (6, 10, 24)), (0, 0), ImageChops.multiply(layer["fold"].filter(g(1.2)), union).point(lambda v: int(v * 0.6)))
+    if look != "classic" or True:  # the helmet stays white whatever the suit
+        hm = layer["helmet"]
+        sp.paste((240, 242, 250, 255), (0, 0), hm)
+        sp.paste((150, 162, 204, 255), (0, 0), ImageChops.multiply(ImageChops.subtract(hm, off(hm, -18, -20)).filter(g(8)), hm).point(lambda v: int(v * 0.85)))
+        sp.paste((255, 255, 255, 255), (0, 0), ImageChops.multiply(ImageChops.subtract(hm, off(hm, 9, 10)).filter(g(3)), hm))
+    sp.paste((128, 136, 162, 255), (0, 0), layer["grey"])
+    gs = ImageChops.subtract(layer["grey"], off(layer["grey"], -5, -6)).filter(g(2))
+    sp.paste((84, 92, 122, 255), (0, 0), ImageChops.multiply(gs, layer["grey"]))
+    sp.paste((74, 80, 108, 255), (0, 0), layer["dark"])
+    dl = ImageChops.subtract(layer["dark"], off(layer["dark"], 6, 7)).filter(g(2.5))
+    sp.paste((132, 140, 172, 255), (0, 0), ImageChops.multiply(dl, layer["dark"]).point(lambda v: int(v * 0.8)))
+    sp.paste((40, 42, 66, 255), (0, 0), layer["sole"])
+    sp.paste((206, 212, 228, 255), (0, 0), layer["metal"])
     sp.paste(tuple(accent) + (255,), (0, 0), layer["acc"])
-    sp.paste(tuple(visor[0]) + (255,), (0, 0), layer["visor"])
-    sheen = ImageChops.subtract(layer["visor"], ImageChops.offset(layer["visor"], int(-16 * size * SS), int(14 * size * SS)))
-    sp.paste(tuple(visor[1]) + (255,), (0, 0), sheen.filter(ImageFilter.GaussianBlur(4)))  # the sky in the visor
+    sp.paste((40, 70, 170, 255), (0, 0), layer["blue"])
+    # the visor: dark glass, the bright horizon reflected low in it, a soft sheen and two glints
+    vis = layer["visor"]
+    sp.paste(tuple(visor[0]) + (255,), (0, 0), vis)
+    low = ImageChops.multiply(vis, off(vis, 0, 30).filter(g(8)))
+    sp.paste(tuple(visor[1]) + (255,), (0, 0), ImageChops.multiply(low, ImageChops.invert(off(vis, 0, -34)).filter(g(6))))
+    sp.paste((70, 130, 230, 255), (0, 0), ImageChops.multiply(vis, layer["earth"]).filter(g(1.5)).point(lambda v: int(v * 0.75)))
+    sheen = ImageChops.subtract(vis, off(vis, -14, 12)).filter(g(4))
+    sp.paste(tuple(int(v * 0.6 + 100) for v in visor[1]) + (255,), (0, 0), ImageChops.multiply(sheen, vis).point(lambda v: int(v * 0.7)))
+    rim = ImageChops.subtract(vis.filter(ImageFilter.MaxFilter(5)), vis)
+    sp.paste((96, 104, 132, 255), (0, 0), rim)  # the visor's frame
     sp.paste((255, 255, 255, 255), (0, 0), layer["glint"])
-    return sp.resize((box, box), Image.LANCZOS)
+    return sp
 
 
 def put_figure(img, sprite, x, y, tint, k):
@@ -295,18 +375,18 @@ def frame(i, st, A):
     arm = 96 - 14 * hold
     legs = 78 - 46 * hold
     sway = (1 - 0.7 * hold)
-    hx = CX + sway * (46 * math.sin(t * 0.31) + 18 * math.sin(t * 0.83)) - 185 * hold
+    hx = CX + sway * (46 * math.sin(t * 0.31) + 18 * math.sin(t * 0.83)) - 205 * hold
     hy = -420 + (CY + 20 + 420) * enter + sway * 24 * math.sin(t * 0.52 + 2) + 10 * kick * rush
     spin = 7 * math.sin(t * 0.38) * hold
     tint = tuple(int(v) for v in lerp(mid, bot, 0.5))
     tk = 0.30 - 0.14 * dawn  # how much of the sky's colour falls on the suits
     gold = lerp((250, 190, 90), (255, 225, 170), dawn)
-    him = figure(t, lean + spin, arm, legs, seed=0.0, size=1.08,
+    him = figure(t, lean + spin, arm, legs, seed=0.0, size=1.2,
                  visor=((30, 40, 90), tuple(int(v) for v in gold)))
     if tog > 0.01:
-        gx = CX + 185 + 520 * (1 - tog) ** 1.5 + 150 * (1 - hold) * tog
+        gx = CX + 205 + 520 * (1 - tog) ** 1.5 + 150 * (1 - hold) * tog
         gy = CY + 20 - 760 * (1 - tog) ** 1.3 + 22 * math.sin(t * 0.47)
-        her = figure(t, -30 * (1 - hold) - spin, 96 - 14 * hold, 40 - 12 * hold, flip=True, seed=2.3, size=0.98,
+        her = figure(t, -30 * (1 - hold) - spin, 96 - 14 * hold, 40 - 12 * hold, flip=True, seed=2.3, size=1.08,
                      accent=(255, 96, 160), visor=((70, 30, 80), (255, 170, 200)))
         put_figure(img, her, gx, gy, tint, tk)
     put_figure(img, him, hx, hy, tint, tk)

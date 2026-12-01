@@ -82,14 +82,17 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* Floating header */
 .hud { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 9; padding-top: 8px; }
 .hud-card { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
-.hud-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
 .cash { display: flex; flex-direction: column; min-width: 0; }
 #money { font-weight: 700; font-size: 2.25rem; line-height: 1.1; }
 .sub { font-size: .8125rem; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
 #rate { color: var(--cash); font-weight: 700; }
 .brand { margin: 0; font-size: .9375rem; font-weight: 600; color: var(--muted); text-align: end; }
 .side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-#snd { font-size: .8125rem; padding: 0 12px; }
+.tog { display: flex; gap: 6px; }
+.tog .tab { font-size: .8125rem; padding: 0 12px; }
+.tog .tab[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.tog .tab[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
 .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
@@ -182,7 +185,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
               <span id="stars" hidden></span>
             </div>
           </div>
-          <div class="side"><h1 class="brand">אימפריית המוסכים</h1><button class="tab" id="snd" aria-pressed="true">צלילים פועלים</button></div>
+          <div class="side"><h1 class="brand">אימפריית המוסכים</h1><div class="tog"><button class="tab" id="snd" aria-pressed="true">צלילים</button><button class="tab" id="mus" aria-pressed="true">מוזיקה</button></div></div>
         </div>
         <div class="tabs" id="tabs" role="tablist" aria-label="סניפים"></div>
       </div>
@@ -297,6 +300,7 @@ function wake() {
   try {
     if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); }
     if (AC && AC.state === 'suspended') AC.resume();
+    startMusic();
   } catch (e) {}
 }
 function tone(f, d, type, vol, when, slide) {
@@ -321,6 +325,55 @@ const SFX = {
   sell:   () => { seq([523, 659, 784, 1047, 1319], .12, .5, 'sine', .06); tone(262, 1, 'triangle', .05); },
   ui:     () => tone(700, .05, 'sine', .04),
 };
+
+/* ---------- Background music (generated live: pad, bass, arpeggio, melody, shaker) ---------- */
+const musOn = () => S.mus !== false;
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+const CHORDS = [[36, 60, 64, 67, 71], [33, 57, 60, 64, 67], [29, 57, 60, 65, 69], [31, 59, 62, 67, 69]];   // C, Am, F, G
+const ARPS = [[1, 2, 3, 2, 4, 3, 2, 3], [1, 3, 2, 4, 3, 2, 4, 3]];
+const MELODY = [76, 0, 79, 0, 81, 79, 76, 0, 72, 0, 76, 0, 81, 0, 79, 76, 77, 0, 81, 0, 84, 81, 77, 0, 74, 0, 79, 0, 83, 81, 79, 0];
+const STEP = 60 / 96 / 2;
+let MUSG = null, noiseBuf = null, nextT = 0, stepN = 0, musTimer = 0;
+function mnote(f, t, d, type, vol, attack) {
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (attack || .015)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(MUSG); o.start(t); o.stop(t + d + .05);
+}
+function shaker(t) {
+  const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  n.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 6000;
+  g.gain.setValueAtTime(.012, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .05);
+  n.connect(f); f.connect(g); g.connect(MUSG); n.start(t);
+}
+function musicTick() {
+  if (!AC || !MUSG || !musOn() || document.hidden || AC.state !== 'running') return;
+  try {
+    if (nextT < AC.currentTime) nextT = AC.currentTime + .06;
+    while (nextT < AC.currentTime + .35) {
+      const s = stepN % 32, loop = Math.floor(stepN / 32), k = s & 7, c = CHORDS[s >> 3], t = nextT;
+      if (k === 0) for (let j = 1; j < 5; j++) mnote(hz(c[j]), t, STEP * 8, 'sine', .014, .25);
+      if (k === 0 || k === 4) mnote(hz(c[0]), t, STEP * 3, 'triangle', .07);
+      mnote(hz(c[ARPS[loop % 2][k]] + 12), t, STEP * .8, 'triangle', .02);
+      if (loop % 4 >= 2 && MELODY[s]) mnote(hz(MELODY[s]), t, STEP * 1.6, 'sine', .035);
+      if (k & 1) shaker(t);
+      nextT += STEP; stepN++;
+    }
+  } catch (e) {}
+}
+function startMusic() {
+  if (!AC || MUSG) return;
+  try {
+    MUSG = AC.createGain(); MUSG.gain.value = musOn() ? 1 : 0; MUSG.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, Math.floor(AC.sampleRate * .06), AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    musTimer = setInterval(musicTick, 100);
+  } catch (e) { MUSG = null; }
+}
+function setMusic(on) {
+  S.mus = on;
+  if (MUSG) { MUSG.gain.cancelScheduledValues(AC.currentTime); MUSG.gain.setTargetAtTime(on ? 1 : 0, AC.currentTime, .08); }
+}
 
 /* ---------- Simulation ---------- */
 function tick(dt) {
@@ -384,14 +437,14 @@ function hireMgr(id) {
 function sell() {
   const g = starsFor(S.run);
   if (g < 1) return;
-  const snd = S.snd;
-  S = fresh(S.stars + g, S.total, S.buy); S.snd = snd; SFX.sell();
+  const snd = S.snd, mus = S.mus;
+  S = fresh(S.stars + g, S.total, S.buy); S.snd = snd; S.mus = mus; SFX.sell();
   closeSheet(); buildTabs(); buildLanes(); save();
   toast('הרשת נמכרה. קיבלתם ' + fmt(g) + ' כוכבי מוניטין');
 }
 function wipe() {
-  const snd = S.snd;
-  S = fresh(); S.snd = snd; closeSheet(); buildTabs(); buildLanes(); save(); toast('המשחק אופס');
+  const snd = S.snd, mus = S.mus;
+  S = fresh(); S.snd = snd; S.mus = mus; closeSheet(); buildTabs(); buildLanes(); save(); toast('המשחק אופס');
 }
 
 /* ---------- DOM ---------- */
@@ -557,7 +610,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetKind)
 document.addEventListener('contextmenu', e => { if (e.target.closest('button')) e.preventDefault(); });
 document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('button')) e.preventDefault(); });
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, wake, true);
-function paintSnd() { $('snd').textContent = sndOn() ? 'צלילים פועלים' : 'צלילים כבויים'; $('snd').setAttribute('aria-pressed', String(sndOn())); }
+function paintSnd() { $('snd').setAttribute('aria-pressed', String(sndOn())); $('mus').setAttribute('aria-pressed', String(musOn())); }
+$('mus').onclick = () => { setMusic(!musOn()); paintSnd(); save(); };
 $('snd').onclick = () => { S.snd = !sndOn(); paintSnd(); SFX.ui(); save(); };
 $('openMgr').onclick = () => { SFX.ui(); openSheet('mgr'); };
 $('openSell').onclick = () => { SFX.ui(); openSheet('sell'); };

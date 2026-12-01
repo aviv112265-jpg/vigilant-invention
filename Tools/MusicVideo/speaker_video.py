@@ -4,6 +4,7 @@ sung word in the middle. Built for "Falling For You" (slap house, 125 BPM).
 
     python3 Tools/MusicVideo/speaker_video.py SONG.wav STORY.json WORDS.json OUT.mp4
     python3 Tools/MusicVideo/speaker_video.py SONG.wav STORY.json WORDS.json --still 35.6 frame.png
+    python3 Tools/MusicVideo/speaker_video.py SONG.wav STORY.json WORDS.json STORY_CLIP.mp4 --vertical --start 25 --dur 15
 
 STORY.json is the same file falling_video.py uses (beat grid, builds, drops, bridge...);
 WORDS.json comes from lyrics_timing.py. Sections: quiet verses (small, one colour), build-ups
@@ -28,6 +29,7 @@ import make_video as mv  # audio analysis
 
 W, H, FPS = 1920, 1080, 30
 CX, CY = W // 2, H // 2
+SC = 1.0  # size of the speaker; smaller in a vertical frame, which is narrow
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Fonts", "Anton-Regular.ttf")
 YELLOW, PINK, CYAN, MAGENTA, WHITE = (250, 240, 30), (255, 40, 130), (40, 235, 255), (255, 50, 220), (255, 255, 255)
 WARM, GREY, INK = (255, 190, 120), (62, 62, 74), (10, 10, 13)
@@ -109,7 +111,7 @@ def frame(i, S):
     im.paste(C(mix((30, 30, 38), c1, 0.10 + 0.25 * pulse)), (0, 0), S.dots)
 
     size = 0.72 + 0.28 * max(warp, 0.6 * grid) - 0.10 * build * (1 - warp) - 0.06 * still  # the build-up tightens it
-    R = 300 * size * (1 + 0.07 * pulse + 0.02 * beat)
+    R = 300 * SC * size * (1 + 0.07 * pulse + 0.02 * beat)
     spin = float(S.spin[i])
 
     if warp > 0.05:  # light beams turning behind the speaker
@@ -126,15 +128,15 @@ def frame(i, S):
 
     bars = S.bars[i]
     N = 96
-    reach = 60 + 250 * (0.35 + 0.65 * max(energy, 0.25))
+    reach = (60 + 250 * (0.35 + 0.65 * max(energy, 0.25))) * SC
     for k in range(N):
         v = float(min(1.0, bars[k if k < 48 else 95 - k]))
         a = -math.pi / 2 + k / N * 6.2832 + spin
         ca, sa = math.cos(a), math.sin(a)
-        ln = 22 + v * reach
+        ln = 22 * SC + v * reach
         col = c1 if v < 0.72 else c2
         d.line([(CX + ca * (R + 8), CY + sa * (R + 8)), (CX + ca * (R + 8 + ln), CY + sa * (R + 8 + ln))],
-               fill=C(col, 0.45 + 0.55 * max(energy, 0.35)), width=max(5, int(13 * size)))
+               fill=C(col, 0.45 + 0.55 * max(energy, 0.35)), width=max(5, int(13 * size * SC)))
     if grid > 0.05 or (final and warp > 0.05):  # more of it: bars along the top and bottom edges
         k_ = max(grid, warp if final else 0)
         bw = W / 64
@@ -155,9 +157,9 @@ def frame(i, S):
                 if sz > 0.8:
                     d.ellipse([CX + math.cos(a) * rr - sz, CY + math.sin(a) * rr - sz, CX + math.cos(a) * rr + sz, CY + math.sin(a) * rr + sz],
                               fill=C(mix(c1, WHITE, 0.4)))
-    for r, col, w in ((R - 4, c1, 9), (R - 52, GREY, 4), (R - 86 - 16 * pulse, c2, 6), (R - 122, GREY, 3)):
+    for r, col, w in ((R - 4, c1, 9), (R - 52 * SC, GREY, 4), (R - (86 + 16 * pulse) * SC, c2, 6), (R - 122 * SC, GREY, 3)):
         d.ellipse([CX - r, CY - r, CX + r, CY + r], outline=C(col), width=w)
-    rr = R - 142 + 30 * pulse + 8 * beat  # the cone
+    rr = R - (142 - 30 * pulse - 8 * beat) * SC  # the cone
     d.ellipse([CX - rr, CY - rr, CX + rr, CY + rr], fill=(18, 18, 23), outline=C(GREY), width=3)
     d.ellipse([CX - rr * 0.34, CY - rr * 0.34, CX + rr * 0.34, CY + rr * 0.34], fill=(26, 26, 33))
     im = glow(im, 0.8 + 0.3 * energy, 0.4 + 0.3 * energy)
@@ -171,7 +173,8 @@ def frame(i, S):
         pop = 0.6 + 0.4 * (1 + 3.2 * q ** 3 + 2.2 * q ** 2)
         fade = max(0.0, min(1.0, (w["out"] - t) / 0.10))
         sz = 250 if w.get("hook") else 215
-        while font(sz).getlength(text) > 700 and sz > 60:
+        sz = int(sz * SC)
+        while font(sz).getlength(text) > min(700, W - 150) and sz > 60:
             sz -= 8
         f = font(sz * pop * (1 + 0.05 * pulse))
         col = mix(WHITE, c1, 1.0 if w.get("hook") else 0.0)
@@ -198,11 +201,12 @@ def frame(i, S):
     for a_, b_ in st.drops:  # a breath of black just before it
         if b_ > a_ and a_ - 0.22 <= t < a_:
             dark = 0.12
-    out *= dark * max(0.0, min(1.0, t / 2.0, (st.dur - t) / 3.0))
+    out *= dark * max(0.0, min(1.0, t / 2.0, (st.dur - t) / 3.0, (t - CLIP[0]) / 0.4 + 0.02, (CLIP[1] - t) / 0.6))
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
 _S = None
+CLIP = [-1e9, 1e9]  # when rendering an excerpt: its start and end in the song, for the fades
 
 
 def _job(args):
@@ -226,23 +230,37 @@ def main():
     ap.add_argument("words")
     ap.add_argument("out", nargs="?")
     ap.add_argument("--still", nargs=2, action="append", metavar=("SECONDS", "PNG"))
+    ap.add_argument("--vertical", action="store_true", help="1080x1920, for stories and reels")
+    ap.add_argument("--start", type=float, default=0, help="excerpt: where it starts in the song")
+    ap.add_argument("--dur", type=float, default=0, help="excerpt: its length")
     a = ap.parse_args()
+    global W, H, CX, CY, SC
+    if a.vertical:
+        W, H, SC = 1080, 1920, 0.86
+        CX, CY = W // 2, H // 2
     _S = S = Show(a.song, json.load(open(a.story)), a.words)
     n = S.st.n
+    i0 = int(a.start * FPS)
+    i1 = min(n, i0 + int(a.dur * FPS)) if a.dur else n
+    if a.start or a.dur:
+        CLIP[:] = [i0 / FPS, i1 / FPS]
     for sec, png in a.still or []:
         Image.fromarray(frame(min(n - 1, int(float(sec) * FPS)), S)).save(png)
     if not a.out:
         return
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(a.out))) as tmp:
-        step = math.ceil(n / (os.cpu_count() * 4))
-        jobs = [(s, min(n, s + step), os.path.join(tmp, f"{k:04d}.mp4")) for k, s in enumerate(range(0, n, step))]
+        step = math.ceil((i1 - i0) / (os.cpu_count() * 4))
+        jobs = [(s, min(i1, s + step), os.path.join(tmp, f"{k:04d}.mp4")) for k, s in enumerate(range(i0, i1, step))]
         with Pool(os.cpu_count()) as pool:
             parts = pool.map(_job, jobs)
         lst = os.path.join(tmp, "list.txt")
         with open(lst, "w") as fh:
             fh.writelines(f"file '{p}'\n" for p in parts)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-i", a.song,
+        dur = (i1 - i0) / FPS
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+                        "-ss", f"{i0 / FPS:.3f}", "-t", f"{dur:.3f}", "-i", a.song,
                         "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k",
+                        "-af", f"afade=t=in:d=0.4,afade=t=out:st={max(0, dur - 0.6):.3f}:d=0.6" if (a.start or a.dur) else "anull",
                         "-movflags", "+faststart", "-shortest", a.out], check=True)
     print("wrote", a.out)
 

@@ -129,7 +129,16 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 .veil { position: fixed; inset: 0; z-index: 20; background: var(--veil); display: flex; align-items: flex-end; justify-content: center; padding: 0 max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
 .sheet { width: min(100%, 520px); max-height: 86%; overflow-y: auto; padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
-.sheet h2 { font-size: 1.75rem; line-height: 1.15; margin: 0; font-weight: 700; }
+.sheet h2 { font-size: 1.75rem; line-height: 1.15; margin: 0; font-weight: 700; padding-inline-end: 56px; }
+.sheet .x {
+  position: sticky; top: 0; z-index: 2; align-self: flex-end; flex: none;
+  width: 44px; height: 44px; margin-bottom: -56px; padding: 0; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--glass-solid); border: 1px solid var(--edge);
+  box-shadow: 0 6px 14px rgba(90, 20, 50, .16), var(--shine), var(--press);
+  transition: transform .25s var(--ease);
+}
+.sheet .x:active { transform: scale(.96); }
 .sheet p { margin: 0; color: var(--muted); font-size: .9375rem; }
 .sheet p b { color: var(--ink); }
 .big { font-size: 1.75rem; line-height: 1.1; color: var(--cash); font-weight: 700; }
@@ -524,7 +533,8 @@ function openSheet(kind) {
     h = `<h2>מחיקת כל ההתקדמות</h2><p>הכסף, העמדות וגם כוכבי המוניטין יימחקו. <b>אי אפשר לשחזר.</b></p>
       <button class="btn primary" data-act="wipe">כן, למחוק הכול</button>`;
   }
-  elSheet.innerHTML = h + `<button class="btn ghost" data-act="close">סגירה</button>`;
+  elSheet.innerHTML = `<button class="x" data-act="close" aria-label="סגירה"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>` + h;
+  elSheet.scrollTop = 0;
   elVeil.hidden = false; refresh();
 }
 function closeSheet() { sheetKind = null; elVeil.hidden = true; }

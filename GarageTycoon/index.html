@@ -8,6 +8,7 @@
   --ink: #3b1230;
   --muted: rgba(59, 18, 48, .74);
   --accent: #c2204c;
+  --accent-text: #b01a43;
   --accent-hi: #e2496f;
   --on-accent: #ffffff;
   --cash: #0a6a3c;
@@ -29,7 +30,7 @@
   --base: #5a1f4a;
   --wash: linear-gradient(135deg, #8a1f55 0%, #a8432f 36%, #b0652a 52%, #7a2a6a 72%, #3d2278 100%);
   --ink: #ffffff; --muted: rgba(255, 255, 255, .76);
-  --accent: #cf2a58; --accent-hi: #e9567f; --cash: #8ff5bf;
+  --accent: #cf2a58; --accent-text: #ffb3c8; --accent-hi: #e9567f; --cash: #8ff5bf;
   --glass: rgba(40, 14, 34, .36); --glass-strong: rgba(40, 14, 34, .54); --glass-solid: #4a1b3c;
   --well: rgba(255, 255, 255, .1); --edge: rgba(255, 255, 255, .2);
   --lift: 0 14px 36px rgba(0, 0, 0, .42);
@@ -41,7 +42,7 @@
   --base: #5a1f4a;
   --wash: linear-gradient(135deg, #8a1f55 0%, #a8432f 36%, #b0652a 52%, #7a2a6a 72%, #3d2278 100%);
   --ink: #ffffff; --muted: rgba(255, 255, 255, .76);
-  --accent: #cf2a58; --accent-hi: #e9567f; --cash: #8ff5bf;
+  --accent: #cf2a58; --accent-text: #ffb3c8; --accent-hi: #e9567f; --cash: #8ff5bf;
   --glass: rgba(40, 14, 34, .36); --glass-strong: rgba(40, 14, 34, .54); --glass-solid: #4a1b3c;
   --well: rgba(255, 255, 255, .1); --edge: rgba(255, 255, 255, .2);
   --lift: 0 14px 36px rgba(0, 0, 0, .42);
@@ -61,7 +62,7 @@ body::before {
 .wash { position: fixed; inset: -60%; z-index: 0; background: var(--wash); animation: drift 120s linear infinite; pointer-events: none; }
 @keyframes drift { to { transform: rotate(360deg); } }
 #app { position: relative; z-index: 1; }
-button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .n { direction: ltr; unicode-bidi: isolate; display: inline-block; font-variant-numeric: tabular-nums; }
 .wrap {
@@ -132,7 +133,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 }
 .btn .n { font-size: .8125rem; font-weight: 400; }
 .btn.primary { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); border-color: rgba(255, 255, 255, .3); color: var(--on-accent); }
-.btn.second { color: var(--accent); }
+.btn.second { color: var(--accent-text); }
 .btn.second .n { color: var(--ink); }
 .btn:disabled { opacity: .5; cursor: default; box-shadow: var(--shine); }
 .btn:not(:disabled):active { transform: scale(.96); }
@@ -224,9 +225,7 @@ const BR = [
 ];
 const MG = [
   { id: 'marketing', name: 'מנהלת שיווק',   fx: 'רכב חדש נכנס לעמדה פי 2 מהר יותר',                 cost: 5e3 },
-  { id: 'shift',     name: 'מנהלת משמרת',   fx: 'רווח מלא כשאתם לא במשחק, במקום 50%',               cost: 1e5 },
   { id: 'buyer',     name: 'מנהל רכש',      fx: 'כל שדרוגי הציוד זולים ב-20%',                      cost: 5e6 },
-  { id: 'night',     name: 'מנהל לילה',     fx: 'הרשת עובדת בלעדיכם עד 10 שעות, במקום שעתיים',      cost: 2e8 },
   { id: 'service',   name: 'מנהל שירות',    fx: 'כל ההכנסות כפול 2',                                cost: 1e10 },
   { id: 'vp',        name: 'סמנכ״לית הרשת', fx: 'כל ההכנסות כפול 3',                                cost: 1e15 },
 ];
@@ -314,14 +313,6 @@ function tap(i) {
   if (s.g > 0) return;
   s.p += Math.max(0.5 * speedMult(s.lv), ST[i].time * 0.08);
   if (s.p >= ST[i].time) finish(S.cur, i, gapTime());
-}
-function away(sec) {
-  const cap = (S.mgr.night ? 10 : 2) * 3600, eff = Math.min(sec, cap);
-  const amt = totalRate() * eff * (S.mgr.shift ? 1 : 0.5);
-  if (amt <= 0) return;
-  earn(amt);
-  if (sec >= 60) openSheet('away', { sec, amt, capped: sec > cap });
-  else toast('הרווחתם ' + cashStr(amt) + ' בזמן שהמסך היה סגור');
 }
 
 /* ---------- Actions ---------- */
@@ -504,13 +495,8 @@ function openSheet(kind, d) {
   } else if (kind === 'wipe') {
     h = `<h2>מחיקת כל ההתקדמות</h2><p>הכסף, הסניפים וגם כוכבי המוניטין יימחקו. <b>אי אפשר לשחזר.</b></p>
       <button class="btn danger wide" data-act="wipe">כן, למחוק הכול</button>`;
-  } else if (kind === 'away') {
-    const mins = Math.floor(d.sec / 60), tm = mins >= 60 ? `${Math.floor(mins / 60)} שעות ו-${mins % 60} דקות` : `${mins} דקות`;
-    h = `<h2>ברוכים השבים</h2><p>לא הייתם כאן ${tm}, והעובדים המשיכו לטפל ברכבים.</p><span class="big n">+${cashStr(d.amt)}</span>
-      ${d.capped ? `<p>הרשת עבדה רק עד תקרת הזמן. מנהל לילה מאריך אותה ל-10 שעות.</p>` : ''}
-      ${S.mgr.shift ? '' : `<p>בלי מנהלת משמרת מקבלים 50% מהרווח.</p>`}`;
   }
-  elSheet.innerHTML = h + `<button class="btn ghost wide" data-act="close">${kind === 'away' ? 'לאסוף ולהמשיך' : 'סגירה'}</button>`;
+  elSheet.innerHTML = h + `<button class="btn ghost wide" data-act="close">סגירה</button>`;
   elVeil.hidden = false; refresh();
 }
 function closeSheet() { sheetKind = null; elVeil.hidden = true; }
@@ -527,6 +513,8 @@ elVeil.addEventListener('click', e => {
   else if (a === 'wipe') wipe();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetKind) closeSheet(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('button')) e.preventDefault(); });
+document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('button')) e.preventDefault(); });
 $('openMgr').onclick = () => openSheet('mgr');
 $('openSell').onclick = () => openSheet('sell');
 function toast(msg) {
@@ -730,7 +718,7 @@ function drawLane(L, t, dt) {
 let last = 0, uiT = 0, saveT = 0;
 function frame(now) {
   let dt = (now - last) / 1000; last = now;
-  if (dt > 3) { away(dt); dt = 0; }
+  if (dt > 3) dt = 0;
   dt = Math.min(dt, .25);
   tick(dt);
   elMoney.textContent = cashStr(S.money);
@@ -745,7 +733,6 @@ function start(data) {
   S = restored || load() || fresh();
   S.buy = 1;
   buildTabs(); buildLanes();
-  if (!restored) { const gone = (Date.now() - S.t) / 1000; if (gone > 5) away(gone); }
   window.addEventListener('resize', sizeCanvases);
   if (window.ResizeObserver) new ResizeObserver(sizeCanvases).observe(elLanes);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });

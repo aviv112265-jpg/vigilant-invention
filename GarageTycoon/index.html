@@ -1,0 +1,705 @@
+<title>אימפריית המוסכים</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Karantina:wght@400;700&family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky cash HUD, a column of animated service bays (one per station), fixed tool dock at the bottom. */
+:root {
+  color-scheme: dark;
+  --asphalt: #151a24;
+  --panel: #202838;
+  --panel-2: #2a344a;
+  --line: #3a4664;
+  --ink: #f3f5f9;
+  --muted: #9ba7c1;
+  --hazard: #ffc531;
+  --hazard-ink: #241b00;
+  --cash: #62e3a4;
+  --signal: #ff6b57;
+  --display: "Karantina", "Rubik", "Arial Hebrew", Arial, sans-serif;
+  --text: "Rubik", "Arial Hebrew", "Segoe UI", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--asphalt);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; z-index: 10;
+  height: env(safe-area-inset-top, 0px); background: var(--asphalt);
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.n { direction: ltr; unicode-bidi: isolate; display: inline-block; font-variant-numeric: tabular-nums; }
+.wrap {
+  max-width: 1080px; margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* HUD */
+.hud {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9;
+  background: var(--asphalt);
+  border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, var(--hazard) 0 12px, #1b1b1b 12px 24px) 4;
+}
+.hud .wrap { display: flex; flex-direction: column; gap: 8px; padding-block: 10px 8px; }
+.hud-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.brand { white-space: nowrap; font-family: var(--display); font-size: 22px; line-height: 1; color: var(--hazard); margin: 0; font-weight: 700; letter-spacing: .02em; }
+.cash { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#money { font-family: var(--text); font-weight: 700; font-size: 34px; line-height: 1.05; color: var(--ink); }
+.sub { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); }
+#rate { color: var(--cash); font-weight: 500; }
+.stars { color: var(--hazard); font-weight: 500; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: none; padding: 6px 12px; border-radius: 6px 6px 0 0;
+  background: transparent; border: 1px solid var(--line); border-bottom: 0;
+  color: var(--muted); font-size: 13px; font-weight: 500;
+}
+.tab[aria-selected="true"] { background: var(--hazard); border-color: var(--hazard); color: var(--hazard-ink); }
+.tab.locked { border-style: dashed; }
+
+/* Lanes */
+#lanes {
+  display: grid; gap: 14px; padding-block: 16px 110px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+}
+.lane { background: var(--panel); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.bay { position: relative; display: block; width: 100%; padding: 0; border: 0; background: #262c3a; user-select: none; -webkit-user-select: none; }
+.bay canvas { display: block; width: 100%; height: 112px; }
+.bay:active canvas { filter: brightness(1.12); }
+.hint {
+  position: absolute; inset-block-start: 26px; inset-inline-start: 10px;
+  background: var(--hazard); color: var(--hazard-ink); font-size: 12px; font-weight: 700;
+  padding: 3px 8px; border-radius: 4px; pointer-events: none; animation: nudge 1s ease-in-out infinite;
+}
+@keyframes nudge { 50% { transform: translateY(-3px); } }
+.lane-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.meta { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.meta h2 { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1; margin: 0; }
+.lv { font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 4px; background: var(--panel-2); }
+.gear { font-size: 12px; color: var(--muted); margin-inline-start: auto; }
+.stats { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.stats b { color: var(--ink); font-weight: 500; }
+.mile { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.bar { height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--hazard); }
+.acts { display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px; }
+.btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; text-align: start; min-width: 0;
+  font-size: 13px; font-weight: 700; line-height: 1.25;
+}
+.btn .n { font-size: 15px; }
+.btn.primary { background: var(--hazard); color: var(--hazard-ink); }
+.btn.second { background: transparent; border-color: var(--cash); color: var(--cash); }
+.btn:disabled { background: var(--panel-2); border-color: transparent; color: var(--muted); cursor: default; }
+.btn:not(:disabled):active { transform: translateY(1px); }
+.lane.locked { border: 2px dashed var(--line); background: transparent; justify-content: center; }
+.lane.locked .lane-body { padding: 16px 12px; }
+.lane.locked h2 { color: var(--muted); }
+
+/* Dock */
+.dock {
+  position: fixed; inset: auto 0 0 0; z-index: 9; background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.dock .wrap { display: flex; gap: 8px; padding-block: 10px; align-items: stretch; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+.seg button { display: block; border: 0; background: transparent; padding: 0 11px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); }
+.dock .btn { flex: 1; align-items: center; text-align: center; background: var(--panel-2); position: relative; }
+.dock .btn small { font-weight: 400; font-size: 11px; color: var(--muted); }
+.dock .btn.ready { border-color: var(--hazard); }
+.dock .btn.ready small { color: var(--hazard); }
+
+/* Sheet */
+.veil { position: fixed; inset: 0; z-index: 20; background: rgba(8, 10, 16, .7); display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: min(100%, 520px); max-height: 86%; overflow-y: auto; background: var(--panel);
+  border-radius: 14px 14px 0 0; border-top: 4px solid var(--hazard);
+  padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 12px;
+}
+.sheet h2 { font-family: var(--display); font-size: 34px; line-height: 1; margin: 0; font-weight: 700; }
+.sheet p { margin: 0; color: var(--muted); }
+.sheet p b, .sheet .big { color: var(--ink); }
+.big { font-family: var(--text); font-size: 30px; line-height: 1; color: var(--cash) !important; font-weight: 700; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.row > div { flex: 1; min-width: 0; }
+.row strong { display: block; }
+.row span.fx { font-size: 13px; color: var(--muted); }
+.row .btn { flex: none; align-items: center; min-width: 92px; }
+.sheet .wide { align-items: center; text-align: center; padding: 12px; font-size: 15px; }
+.btn.danger { background: var(--signal); color: #2a0703; }
+.btn.ghost { background: transparent; border-color: var(--line); color: var(--muted); font-weight: 500; }
+#toast {
+  position: fixed; inset-inline: 0; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  margin-inline: auto; width: fit-content; max-width: calc(100% - 32px);
+  background: var(--ink); color: var(--asphalt); font-weight: 500; padding: 8px 14px; border-radius: 8px;
+}
+@media (prefers-reduced-motion: reduce) { .hint { animation: none; } }
+</style>
+
+<div id="app" dir="rtl" lang="he">
+  <header class="hud">
+    <div class="wrap">
+      <div class="hud-top">
+        <div class="cash">
+          <span id="money" class="n">₪0</span>
+          <div class="sub">
+            <span><span id="rate" class="n">₪0</span> לשנייה</span>
+            <span class="stars" id="stars" hidden></span>
+          </div>
+        </div>
+        <h1 class="brand">אימפריית המוסכים</h1>
+      </div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="סניפים"></div>
+    </div>
+  </header>
+
+  <main class="wrap"><div id="lanes"></div></main>
+
+  <footer class="dock">
+    <div class="wrap">
+      <div class="seg" role="group" aria-label="כמות רמות בכל שדרוג">
+        <button id="buy1" class="n" data-buy="1">×1</button>
+        <button id="buy10" class="n" data-buy="10">×10</button>
+        <button id="buymax" data-buy="max">מקס</button>
+      </div>
+      <button class="btn" id="openMgr">מנהלים<small id="mgrNote"></small></button>
+      <button class="btn" id="openSell">מכירת הרשת<small id="sellNote"></small></button>
+    </div>
+  </footer>
+
+  <div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" role="status" hidden></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+document.documentElement.lang = 'he';
+document.documentElement.dir = 'rtl';
+
+/* ---------- Game data ---------- */
+const ST = [
+  { id: 'wash',   name: 'שטיפת רכב',          hue: '#3aa7ff', unlock: 0,    price: 4,     time: 2,  up: 6,     gear: ['דלי וספוג', 'מכונת לחץ', 'מנהרת מברשות', 'מנהרה רובוטית'] },
+  { id: 'oil',    name: 'החלפת שמן',          hue: '#e9a52f', unlock: 150,  price: 30,    time: 4,  up: 90,    gear: ['משפך וחבית', 'משאבת שמן', 'ליפט הידראולי', 'קו טיפול מהיר'] },
+  { id: 'tires',  name: 'פנצ׳רייה',           hue: '#aab3c5', unlock: 2500, price: 260,   time: 7,  up: 1400,  gear: ['ג׳ק ומפתח צלב', 'מכונת צמיגים', 'אקדח פנאומטי', 'איזון ממוחשב'] },
+  { id: 'engine', name: 'מכונאות מנוע',       hue: '#ff6b57', unlock: 4e4,  price: 2400,  time: 12, up: 22e3,  gear: ['ארגז כלים', 'מנוף מנועים', 'מחשב אבחון', 'מעבדת מנועים'] },
+  { id: 'paint',  name: 'פחחות וצבע',         hue: '#c58bff', unlock: 7e5,  price: 24e3,  time: 20, up: 38e4,  gear: ['אקדח צבע', 'תא צביעה', 'תנור ייבוש', 'רובוט צביעה'] },
+  { id: 'ev',     name: 'טעינה ודיאגנוסטיקה', hue: '#62e3a4', unlock: 12e6, price: 28e4,  time: 32, up: 7e6,   gear: ['עמדת טעינה', 'טעינה מהירה', 'סוללות אגירה', 'מרכז רכב חשמלי'] },
+];
+const BR = [
+  { name: 'סניף השכונה',   mult: 1,    cost: 0,    wall: '#3b4359', trim: '#323a4f', sky: '#8fd0ff' },
+  { name: 'מרכז העיר',     mult: 1e6,  cost: 5e8,  wall: '#4a4160', trim: '#3f3753', sky: '#ffb37a' },
+  { name: 'אזור התעשייה',  mult: 1e12, cost: 5e14, wall: '#3c4c4b', trim: '#324140', sky: '#b9c4cf' },
+  { name: 'הנמל',          mult: 1e18, cost: 5e20, wall: '#2f4763', trim: '#273c55', sky: '#5d7cff' },
+];
+const MG = [
+  { id: 'marketing', name: 'מנהלת שיווק',   fx: 'רכב חדש נכנס לעמדה פי 2 מהר יותר',                 cost: 5e3 },
+  { id: 'shift',     name: 'מנהלת משמרת',   fx: 'רווח מלא כשאתם לא במשחק, במקום 50%',               cost: 1e5 },
+  { id: 'buyer',     name: 'מנהל רכש',      fx: 'כל שדרוגי הציוד זולים ב-20%',                      cost: 5e6 },
+  { id: 'night',     name: 'מנהל לילה',     fx: 'הרשת עובדת בלעדיכם עד 10 שעות, במקום שעתיים',      cost: 2e8 },
+  { id: 'service',   name: 'מנהל שירות',    fx: 'כל ההכנסות כפול 2',                                cost: 1e10 },
+  { id: 'vp',        name: 'סמנכ״לית הרשת', fx: 'כל ההכנסות כפול 3',                                cost: 1e15 },
+];
+const MILE = [10, 25, 50, 100, 150, 200, 300, 400, 500, 750, 1000];
+const SPEED_MILES = 4, R = 1.13, MAX_W = 4, STAR_UNIT = 1e7, STAR_BONUS = 0.05;
+const KEY = 'garage-empire-v1';
+const CAR_COLORS = ['#e94f4f', '#f2b134', '#4fb0e9', '#58c98b', '#f3f3f3', '#8d7bf0', '#ff8a5c', '#2f3a55', '#d95fa5'];
+
+/* ---------- State ---------- */
+let S;
+const newBranch = () => ({ st: ST.map((_, i) => ({ lv: i ? 0 : 1, w: 0, p: 0, g: 0 })) });
+const fresh = (stars = 0, total = 0, buy = 1) =>
+  ({ v: 1, money: 0, run: 0, total, stars, mgr: {}, br: [newBranch()], cur: 0, buy, t: Date.now() });
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (!d || !Array.isArray(d.br) || !d.br.length) return null;
+    const s = Object.assign(fresh(), d);
+    s.br = d.br.slice(0, BR.length).map(b => ({ st: ST.map((_, i) => Object.assign({ lv: 0, w: 0, p: 0, g: 0 }, b.st && b.st[i])) }));
+    s.cur = Math.min(s.cur | 0, s.br.length - 1);
+    return s;
+  } catch (e) { return null; }
+}
+function save() {
+  S.t = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+
+/* ---------- Economy ---------- */
+const SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+function fmt(n) {
+  if (!isFinite(n)) return '∞';
+  if (n < 1000) return n < 100 && n % 1 ? n.toFixed(1) : String(Math.floor(n));
+  const e = Math.min(Math.floor(Math.log10(n) / 3), SUF.length - 1), v = n / 10 ** (e * 3);
+  return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + SUF[e];
+}
+const cashStr = n => '₪' + fmt(n);
+const miles = L => { let c = 0; for (const m of MILE) if (L >= m) c++; return c; };
+const speedMult = L => 2 ** Math.min(miles(L), SPEED_MILES);
+const profitMult = L => 3 ** Math.max(0, miles(L) - SPEED_MILES);
+const gmult = () => (1 + STAR_BONUS * S.stars) * (S.mgr.service ? 2 : 1) * (S.mgr.vp ? 3 : 1);
+const price = (b, i) => { const s = S.br[b].st[i]; return ST[i].price * BR[b].mult * s.lv * profitMult(s.lv) * gmult(); };
+const workTime = (b, i) => ST[i].time / speedMult(S.br[b].st[i].lv);
+const gapTime = () => S.mgr.marketing ? 0.7 : 1.4;
+const rate = (b, i) => { const s = S.br[b].st[i]; return s.lv && s.w ? price(b, i) / (workTime(b, i) / s.w + gapTime()) : 0; };
+const totalRate = () => { let r = 0; S.br.forEach((br, b) => br.st.forEach((_, i) => r += rate(b, i))); return r; };
+function upPlan(b, i) {
+  const c = ST[i].up * BR[b].mult * (S.mgr.buyer ? 0.8 : 1) * R ** (S.br[b].st[i].lv - 1);
+  const sum = n => c * (R ** n - 1) / (R - 1);
+  let n = S.buy;
+  if (n === 'max') {
+    n = Math.max(1, Math.floor(Math.log(S.money * (R - 1) / c + 1) / Math.log(R)));
+    while (n > 1 && sum(n) > S.money) n--;
+  }
+  return { n, cost: sum(n) };
+}
+const workerCost = (b, i) => ST[i].up * BR[b].mult * 8 * 7 ** S.br[b].st[i].w;
+const unlockCost = (b, i) => ST[i].unlock * BR[b].mult;
+const starsFor = run => Math.floor(Math.sqrt(run / STAR_UNIT));
+function earn(a) { S.money += a; S.run += a; S.total += a; }
+
+/* ---------- Simulation ---------- */
+function tick(dt) {
+  const gap = gapTime();
+  S.br.forEach((br, b) => br.st.forEach((s, i) => {
+    if (!s.lv) return;
+    if (s.g > 0) { s.g -= dt; if (s.g <= 0) s.g = 0; return; }
+    if (s.w) { s.p += s.w * speedMult(s.lv) * dt; if (s.p >= ST[i].time) finish(b, i, gap); }
+  }));
+}
+function finish(b, i, gap) {
+  const s = S.br[b].st[i], amt = price(b, i);
+  earn(amt); s.p = 0; s.g = gap;
+  if (b === S.cur && lanes[i]) {
+    const v = lanes[i].v;
+    v.prev = v.color; v.color = pick(v.color);
+    if (v.fl.length < 2) v.fl.push({ txt: '+' + cashStr(amt), life: 1 });
+  }
+}
+function tap(i) {
+  const s = S.br[S.cur].st[i];
+  if (!s.lv || !lanes[i]) return;
+  lanes[i].v.swing = 1;
+  if (s.g > 0) return;
+  s.p += Math.max(0.5 * speedMult(s.lv), ST[i].time * 0.08);
+  if (s.p >= ST[i].time) finish(S.cur, i, gapTime());
+}
+function away(sec) {
+  const cap = (S.mgr.night ? 10 : 2) * 3600, eff = Math.min(sec, cap);
+  const amt = totalRate() * eff * (S.mgr.shift ? 1 : 0.5);
+  if (amt <= 0) return;
+  earn(amt);
+  if (sec >= 60) openSheet('away', { sec, amt, capped: sec > cap });
+  else toast('הרווחתם ' + cashStr(amt) + ' בזמן שהמסך היה סגור');
+}
+
+/* ---------- Actions ---------- */
+function buyUp(i) {
+  const p = upPlan(S.cur, i);
+  if (S.money < p.cost) return;
+  S.money -= p.cost; S.br[S.cur].st[i].lv += p.n; refresh();
+}
+function hire(i) {
+  const s = S.br[S.cur].st[i], c = workerCost(S.cur, i);
+  if (s.w >= MAX_W || S.money < c) return;
+  S.money -= c; s.w++; refresh();
+}
+function unlock(i) {
+  const c = unlockCost(S.cur, i);
+  if (S.money < c) return;
+  S.money -= c; S.br[S.cur].st[i].lv = 1; buildLanes();
+}
+function buyBranch() {
+  const b = S.br.length;
+  if (b >= BR.length || S.money < BR[b].cost) return;
+  S.money -= BR[b].cost; S.br.push(newBranch()); S.cur = b;
+  closeSheet(); buildTabs(); buildLanes(); toast('נפתח סניף חדש: ' + BR[b].name);
+}
+function hireMgr(id) {
+  const m = MG.find(m => m.id === id);
+  if (!m || S.mgr[id] || S.money < m.cost) return;
+  S.money -= m.cost; S.mgr[id] = 1; openSheet('mgr'); refresh();
+}
+function sell() {
+  const g = starsFor(S.run);
+  if (g < 1) return;
+  S = fresh(S.stars + g, S.total, S.buy);
+  closeSheet(); buildTabs(); buildLanes(); save();
+  toast('הרשת נמכרה. קיבלתם ' + fmt(g) + ' כוכבי מוניטין');
+}
+function wipe() {
+  S = fresh(); closeSheet(); buildTabs(); buildLanes(); save(); toast('המשחק אופס');
+}
+
+/* ---------- DOM ---------- */
+const $ = id => document.getElementById(id);
+const elMoney = $('money'), elRate = $('rate'), elStars = $('stars'), elLanes = $('lanes'), elTabs = $('tabs');
+const elVeil = $('veil'), elSheet = $('sheet'), elToast = $('toast');
+let lanes = [], dpr = 1, sheetKind = null, toastT = 0;
+const pick = not => { let c; do c = CAR_COLORS[Math.random() * CAR_COLORS.length | 0]; while (c === not); return c; };
+
+function buildTabs() {
+  elTabs.innerHTML = '';
+  for (let b = 0; b < Math.min(S.br.length + 1, BR.length); b++) {
+    const owned = b < S.br.length, t = document.createElement('button');
+    t.className = 'tab' + (owned ? '' : ' locked');
+    t.setAttribute('role', 'tab');
+    t.setAttribute('aria-selected', String(owned && b === S.cur));
+    t.textContent = owned ? BR[b].name : BR[b].name + ' · נעול';
+    t.onclick = () => {
+      if (!owned) return openSheet('branch');
+      if (b !== S.cur) { S.cur = b; buildTabs(); buildLanes(); }
+    };
+    elTabs.appendChild(t);
+  }
+}
+
+function buildLanes() {
+  elLanes.innerHTML = ''; lanes = [];
+  const sts = S.br[S.cur].st;
+  let shownLocked = false;
+  sts.forEach((s, i) => {
+    if (!s.lv) {
+      if (shownLocked) return;
+      shownLocked = true;
+      const sec = document.createElement('section');
+      sec.className = 'lane locked';
+      sec.innerHTML = `<div class="lane-body"><div class="meta"><h2>${ST[i].name}</h2><span class="gear">עמדה פנויה להשכרה</span></div>
+        <button class="btn primary" data-k="unlock">פתיחת העמדה<span class="n"></span></button></div>`;
+      const btn = sec.querySelector('button');
+      btn.onclick = () => unlock(i);
+      elLanes.appendChild(sec);
+      lanes[i] = { locked: true, btn, cost: btn.querySelector('.n') };
+      return;
+    }
+    const sec = document.createElement('section');
+    sec.className = 'lane';
+    sec.innerHTML = `<button class="bay" aria-label="עבודה בעמדת ${ST[i].name}"><canvas></canvas><span class="hint" hidden>הקישו כדי לעבוד</span></button>
+      <div class="lane-body">
+        <div class="meta"><h2>${ST[i].name}</h2><span class="lv"></span><span class="gear"></span></div>
+        <div class="stats"><span><b class="n pr"></b> לרכב</span><span><b class="n tm"></b> שנ׳ לטיפול</span><span><b class="n rt"></b> לשנייה</span></div>
+        <div class="mile"><span class="mt"></span><div class="bar"><i></i></div></div>
+        <div class="acts">
+          <button class="btn primary up"><span>שדרוג ציוד <span class="n qty"></span></span><span class="n cost"></span></button>
+          <button class="btn second hire"><span class="hl"></span><span class="n cost"></span></button>
+        </div>
+      </div>`;
+    const q = c => sec.querySelector(c), bay = q('.bay'), cv = q('canvas');
+    bay.addEventListener('pointerdown', e => { e.preventDefault(); tap(i); });
+    bay.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i); } });
+    q('.up').onclick = () => buyUp(i);
+    q('.hire').onclick = () => hire(i);
+    elLanes.appendChild(sec);
+    lanes[i] = {
+      i, cv, ctx: cv.getContext('2d'), w: 0, h: 112, hint: q('.hint'),
+      lv: q('.lv'), gear: q('.gear'), pr: q('.pr'), tm: q('.tm'), rt: q('.rt'), mt: q('.mt'), bar: q('.bar i'),
+      up: q('.up'), qty: q('.qty'), upCost: q('.up .cost'), hire: q('.hire'), hl: q('.hl'), hireCost: q('.hire .cost'),
+      v: { color: pick(), prev: pick(), swing: 0, fl: [] },
+    };
+  });
+  sizeCanvases(); refresh();
+}
+function sizeCanvases() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  for (const L of lanes) if (L && !L.locked) {
+    L.w = L.cv.clientWidth || 320;
+    L.cv.width = Math.round(L.w * dpr); L.cv.height = Math.round(L.h * dpr);
+  }
+}
+
+function refresh() {
+  const b = S.cur, sts = S.br[b].st;
+  elRate.textContent = cashStr(totalRate());
+  elStars.hidden = !S.stars;
+  if (S.stars) elStars.innerHTML = `★ ${fmt(S.stars)} מוניטין · הכנסות <span class="n">+${fmt(Math.round(S.stars * STAR_BONUS * 100))}%</span>`;
+  for (const L of lanes) {
+    if (!L) continue;
+    const i = L.locked ? lanes.indexOf(L) : L.i, s = sts[i];
+    if (L.locked) {
+      const c = unlockCost(b, i);
+      L.cost.textContent = cashStr(c); L.btn.disabled = S.money < c;
+      continue;
+    }
+    const m = miles(s.lv), next = MILE[m], prev = m ? MILE[m - 1] : 1;
+    L.lv.textContent = 'רמה ' + s.lv;
+    L.gear.textContent = ST[i].gear[Math.min(m, 3)];
+    L.pr.textContent = cashStr(price(b, i));
+    L.tm.textContent = (s.w ? workTime(b, i) / s.w : workTime(b, i)).toFixed(2);
+    L.rt.textContent = cashStr(rate(b, i));
+    L.mt.textContent = next ? `${m < SPEED_MILES ? 'מהירות כפול 2' : 'רווח כפול 3'} ברמה ${next}` : 'כל אבני הדרך הושגו';
+    L.bar.style.width = (next ? (s.lv - prev) / (next - prev) * 100 : 100) + '%';
+    const p = upPlan(b, i);
+    L.qty.textContent = '×' + p.n; L.upCost.textContent = cashStr(p.cost); L.up.disabled = S.money < p.cost;
+    if (s.w >= MAX_W) { L.hl.textContent = `צוות מלא ${MAX_W}/${MAX_W}`; L.hireCost.textContent = ''; L.hire.disabled = true; }
+    else {
+      const c = workerCost(b, i);
+      L.hl.textContent = `גיוס עובד ${s.w}/${MAX_W}`; L.hireCost.textContent = cashStr(c); L.hire.disabled = S.money < c;
+    }
+    L.hint.hidden = s.w > 0;
+  }
+  for (const k of ['1', '10', 'max']) $('buy' + k).setAttribute('aria-pressed', String(String(S.buy) === k));
+  const openM = MG.filter(m => !S.mgr[m.id]), canM = openM.some(m => S.money >= m.cost);
+  $('mgrNote').textContent = openM.length ? (canM ? 'אפשר לגייס עכשיו' : `${MG.length - openM.length}/${MG.length} בתפקיד`) : 'כולם בתפקיד';
+  $('openMgr').classList.toggle('ready', canM);
+  const g = starsFor(S.run);
+  $('sellNote').textContent = g ? `${fmt(g)} כוכבים למכירה` : 'עדיין מוקדם';
+  $('openSell').classList.toggle('ready', g > 0 && g >= S.stars);
+  if (sheetKind) elSheet.querySelectorAll('[data-cost]').forEach(x => { x.disabled = S.money < +x.dataset.cost; });
+}
+
+/* ---------- Sheets ---------- */
+function openSheet(kind, d) {
+  sheetKind = kind;
+  let h = '';
+  if (kind === 'mgr') {
+    h = `<h2>מנהלים</h2><p>מנהל נשאר בתפקיד בכל הסניפים עד שמוכרים את הרשת.</p>` + MG.map(m =>
+      `<div class="row"><div><strong>${m.name}</strong><span class="fx">${m.fx}</span></div>${
+        S.mgr[m.id] ? `<button class="btn" disabled>בתפקיד</button>`
+          : `<button class="btn primary" data-act="mgr" data-id="${m.id}" data-cost="${m.cost}">גיוס<span class="n">${cashStr(m.cost)}</span></button>`}</div>`).join('');
+  } else if (kind === 'branch') {
+    const b = S.br.length, B = BR[b];
+    h = `<h2>${B.name}</h2><p>סניף חדש עם שש עמדות משלו. הלקוחות שם משלמים פי <b class="n">${fmt(B.mult / BR[b - 1].mult)}</b> מהסניף הקודם, והציוד יקר בהתאם. הסניפים הקיימים ממשיכים לעבוד.</p>
+      <button class="btn primary wide" data-act="branch" data-cost="${B.cost}">פתיחת הסניף<span class="n">${cashStr(B.cost)}</span></button>`;
+  } else if (kind === 'sell' || kind === 'sell2') {
+    const g = starsFor(S.run), need = (g + 1) ** 2 * STAR_UNIT - S.run;
+    h = `<h2>מכירת הרשת</h2>
+      <p>מוכרים את כל הסניפים, העובדים והמנהלים ומתחילים מחדש מסניף שכונתי אחד. בתמורה מקבלים כוכבי מוניטין, וכל כוכב מוסיף <b>5%</b> לכל ההכנסות לתמיד.</p>
+      <div class="row"><div><strong>כוכבים עכשיו</strong><span class="fx">בונוס הכנסות <span class="n">+${fmt(Math.round(S.stars * STAR_BONUS * 100))}%</span></span></div><span class="big n">${fmt(S.stars)}</span></div>
+      <div class="row"><div><strong>תקבלו במכירה</strong><span class="fx">עוד <span class="n">${cashStr(need)}</span> רווח לכוכב הבא</span></div><span class="big n">+${fmt(g)}</span></div>`;
+    if (kind === 'sell') h += `<button class="btn primary wide" data-act="sell-ask" ${g ? '' : 'disabled'}>${g ? 'מכירת הרשת' : 'צריך להרוויח עוד כדי למכור'}</button>
+      <button class="btn ghost wide" data-act="wipe-ask">מחיקת כל ההתקדמות</button>`;
+    else h += `<p><b>בטוחים? אי אפשר לבטל את המכירה.</b></p><button class="btn danger wide" data-act="sell">כן, למכור ולהתחיל מחדש</button>`;
+  } else if (kind === 'wipe') {
+    h = `<h2>מחיקת כל ההתקדמות</h2><p>הכסף, הסניפים וגם כוכבי המוניטין יימחקו. <b>אי אפשר לשחזר.</b></p>
+      <button class="btn danger wide" data-act="wipe">כן, למחוק הכול</button>`;
+  } else if (kind === 'away') {
+    const mins = Math.floor(d.sec / 60), tm = mins >= 60 ? `${Math.floor(mins / 60)} שעות ו-${mins % 60} דקות` : `${mins} דקות`;
+    h = `<h2>ברוכים השבים</h2><p>לא הייתם כאן ${tm}, והעובדים המשיכו לטפל ברכבים.</p><span class="big n">+${cashStr(d.amt)}</span>
+      ${d.capped ? `<p>הרשת עבדה רק עד תקרת הזמן. מנהל לילה מאריך אותה ל-10 שעות.</p>` : ''}
+      ${S.mgr.shift ? '' : `<p>בלי מנהלת משמרת מקבלים 50% מהרווח.</p>`}`;
+  }
+  elSheet.innerHTML = h + `<button class="btn ghost wide" data-act="close">${kind === 'away' ? 'לאסוף ולהמשיך' : 'סגירה'}</button>`;
+  elVeil.hidden = false; refresh();
+}
+function closeSheet() { sheetKind = null; elVeil.hidden = true; }
+elVeil.addEventListener('click', e => {
+  if (e.target === elVeil) return closeSheet();
+  const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
+  const a = t.dataset.act;
+  if (a === 'close') closeSheet();
+  else if (a === 'mgr') hireMgr(t.dataset.id);
+  else if (a === 'branch') buyBranch();
+  else if (a === 'sell-ask') openSheet('sell2');
+  else if (a === 'sell') sell();
+  else if (a === 'wipe-ask') openSheet('wipe');
+  else if (a === 'wipe') wipe();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetKind) closeSheet(); });
+$('openMgr').onclick = () => openSheet('mgr');
+$('openSell').onclick = () => openSheet('sell');
+document.querySelector('.seg').addEventListener('click', e => {
+  const v = e.target.dataset.buy; if (!v) return;
+  S.buy = v === 'max' ? 'max' : +v; refresh();
+});
+function toast(msg) {
+  elToast.textContent = msg; elToast.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { elToast.hidden = true; }, 3200);
+}
+
+/* ---------- Drawing ---------- */
+const TAU = Math.PI * 2;
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
+function dot(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+function mix(a, b, t) {
+  const p = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), A = p(a), B = p(b);
+  return 'rgb(' + A.map((v, k) => Math.round(v + (B[k] - v) * t)).join(',') + ')';
+}
+function wheel(c, x, y, rot) {
+  c.fillStyle = '#12151b'; dot(c, x, y, 7);
+  c.fillStyle = '#c9ced8'; dot(c, x, y, 3.2);
+  c.strokeStyle = '#12151b'; c.lineWidth = 1.2; c.beginPath();
+  c.moveTo(x + Math.cos(rot) * 3, y + Math.sin(rot) * 3); c.lineTo(x - Math.cos(rot) * 3, y - Math.sin(rot) * 3); c.stroke();
+}
+function car(c, x, G, col, rot, lift) {
+  const y = G - lift;
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(x, G + 1, 38, 3, 0, 0, TAU); c.fill();
+  c.fillStyle = col; rr(c, x - 37, y - 23, 74, 16, 5);
+  c.beginPath(); c.moveTo(x - 21, y - 22); c.lineTo(x - 12, y - 36); c.lineTo(x + 16, y - 36); c.lineTo(x + 25, y - 22); c.closePath(); c.fill();
+  c.fillStyle = '#c4e6ff';
+  c.beginPath(); c.moveTo(x - 16, y - 23); c.lineTo(x - 10, y - 33); c.lineTo(x, y - 33); c.lineTo(x, y - 23); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(x + 3, y - 23); c.lineTo(x + 3, y - 33); c.lineTo(x + 14, y - 33); c.lineTo(x + 20, y - 23); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x - 37, y - 12, 74, 3);
+  c.fillStyle = '#fff3b0'; c.fillRect(x - 37, y - 19, 3, 4);
+  c.fillStyle = '#ff5a4d'; c.fillRect(x + 34, y - 19, 3, 4);
+  wheel(c, x - 22, y - 7, rot); wheel(c, x + 22, y - 7, rot);
+}
+function person(c, x, G, suit, cap, dir, swing) {
+  c.fillStyle = '#20242e'; c.fillRect(x - 4, G - 12, 3, 12); c.fillRect(x + 1, G - 12, 3, 12);
+  c.fillStyle = suit; rr(c, x - 6, G - 27, 12, 16, 3);
+  c.fillStyle = '#f0c9a0'; dot(c, x, G - 32, 5);
+  c.fillStyle = cap; c.fillRect(x - 5, G - 38, 10, 4); c.fillRect(x + (dir > 0 ? 3 : -8), G - 35, 5, 2);
+  const hx = x + dir * 11, hy = G - 22 + swing * 7;
+  c.strokeStyle = suit; c.lineWidth = 3.5; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x + dir * 3, G - 23); c.lineTo(hx, hy); c.stroke();
+  c.strokeStyle = '#d6dbe6'; c.lineWidth = 2; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + dir * 6, hy - 5); c.stroke();
+}
+
+function propsBack(c, id, tier, cx, G, t, on, hue) {
+  if (id === 'wash') {
+    if (tier < 2) { c.fillStyle = '#4d86c9'; c.beginPath(); c.moveTo(cx + 78, G - 12); c.lineTo(cx + 92, G - 12); c.lineTo(cx + 90, G); c.lineTo(cx + 80, G); c.closePath(); c.fill(); }
+    if (tier >= 1) { c.fillStyle = '#20242e'; dot(c, cx - 86, G - 44, 9); c.fillStyle = hue; dot(c, cx - 86, G - 44, 5); }
+    if (tier >= 2) {
+      c.fillStyle = hue; c.fillRect(cx - 54, G - 62, 6, 62); c.fillRect(cx + 48, G - 62, 6, 62); c.fillRect(cx - 54, G - 66, 108, 8);
+      if (tier >= 3) { c.fillStyle = '#fff'; for (let k = -2; k <= 2; k++) dot(c, cx + k * 20, G - 62, 2 + (on ? Math.sin(t * 8 + k) : 0)); }
+    }
+  } else if (id === 'oil') {
+    c.fillStyle = '#1f5560'; rr(c, cx + 76, G - 24, 16, 24, 3); c.fillStyle = hue; c.fillRect(cx + 76, G - 16, 16, 4);
+    if (tier >= 1) { c.fillStyle = '#59627a'; rr(c, cx - 96, G - 34, 18, 34, 3); c.fillStyle = hue; dot(c, cx - 87, G - 24, 5); }
+    if (tier >= 2) { c.fillStyle = '#7d879e'; c.fillRect(cx - 48, G - 46, 5, 46); c.fillRect(cx + 43, G - 46, 5, 46); }
+    if (tier >= 3) { c.fillStyle = '#12151b'; rr(c, cx - 14, G - 78, 28, 16, 2); c.fillStyle = hue; c.fillRect(cx - 10, G - 74, 12 + (on ? (t * 12 % 8) : 0), 3); }
+  } else if (id === 'tires') {
+    for (let k = 0; k < 2 + tier; k++) { c.fillStyle = '#12151b'; rr(c, cx + 72, G - 8 - k * 8, 22, 8, 4); c.fillStyle = '#3d4352'; c.fillRect(cx + 79, G - 6 - k * 8, 8, 2); }
+    if (tier >= 1) { c.fillStyle = '#b3402f'; rr(c, cx - 98, G - 28, 22, 28, 3); c.fillStyle = '#12151b'; dot(c, cx - 87, G - 34, 9); c.fillStyle = '#c9ced8'; dot(c, cx - 87, G - 34, 4); }
+    if (tier >= 2) { c.strokeStyle = hue; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + 40, 0); c.bezierCurveTo(cx + 30, 30, cx + 60, 30, cx + 50, G - 30); c.stroke(); }
+    if (tier >= 3) { c.fillStyle = '#12151b'; rr(c, cx - 60, G - 80, 26, 16, 2); c.fillStyle = '#62e3a4'; dot(c, cx - 47, G - 72, 4 + (on ? Math.sin(t * 6) : 0)); }
+  } else if (id === 'engine') {
+    c.fillStyle = '#b3402f'; rr(c, cx + 72, G - 28, 24, 28, 3); c.fillStyle = '#7a2a1e';
+    for (let k = 0; k < 3; k++) c.fillRect(cx + 75, G - 23 + k * 8, 18, 1.5);
+    if (tier >= 1) { c.strokeStyle = hue; c.lineWidth = 4; c.beginPath(); c.moveTo(cx - 84, G); c.lineTo(cx - 84, G - 60); c.lineTo(cx - 34, G - 66); c.stroke(); c.strokeStyle = '#c9ced8'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(cx - 34, G - 66); c.lineTo(cx - 34, G - 44); c.stroke(); }
+    if (tier >= 2) { c.fillStyle = '#12151b'; rr(c, cx + 44, G - 80, 30, 18, 2); c.strokeStyle = '#62e3a4'; c.lineWidth = 1.5; c.beginPath(); for (let k = 0; k <= 24; k++) c.lineTo(cx + 47 + k, G - 71 + Math.sin(k * .9 + (on ? t * 9 : 0)) * 4); c.stroke(); }
+    if (tier >= 3) { c.fillStyle = '#59627a'; rr(c, cx - 110, G - 22, 16, 22, 2); c.fillStyle = hue; c.fillRect(cx - 107, G - 18, 10, 3); }
+  } else if (id === 'paint') {
+    c.fillStyle = on ? '#fffbe0' : '#8c93a6';
+    for (let k = -1; k <= 1; k++) rr(c, cx + k * (tier >= 1 ? 44 : 60) - 14, G - 82, 28, 5, 2);
+    for (let k = 0; k < 3; k++) { c.fillStyle = ['#e94f4f', '#4fb0e9', '#f2b134'][k]; rr(c, cx + 74 + k * 9, G - 11, 7, 11, 1); }
+    if (tier >= 1) { c.fillStyle = '#20242e'; dot(c, cx - 88, G - 50, 11); c.strokeStyle = '#7d879e'; c.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = (on ? t * 6 : 0) + k * TAU / 3; c.beginPath(); c.moveTo(cx - 88, G - 50); c.lineTo(cx - 88 + Math.cos(a) * 9, G - 50 + Math.sin(a) * 9); c.stroke(); } }
+    if (tier >= 2) { c.fillStyle = 'rgba(255,140,60,.25)'; c.fillRect(cx - 56, G - 70, 112, 4); }
+    if (tier >= 3) { c.strokeStyle = hue; c.lineWidth = 4; c.beginPath(); c.moveTo(cx - 62, G); c.lineTo(cx - 62, G - 40); c.lineTo(cx - 44, G - 48 + (on ? Math.sin(t * 5) * 6 : 0)); c.stroke(); }
+  } else if (id === 'ev') {
+    const pillar = x => { c.fillStyle = '#e6eaf2'; rr(c, x - 7, G - 40, 14, 40, 3); c.fillStyle = on ? hue : '#59627a'; c.fillRect(x - 4, G - 35, 8, 9); };
+    pillar(cx + 64);
+    c.strokeStyle = '#12151b'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(cx + 60, G - 22); c.quadraticCurveTo(cx + 50, G - 2, cx + 37, G - 16); c.stroke();
+    if (tier >= 1) pillar(cx - 80);
+    if (tier >= 2) for (let k = 0; k < 3; k++) { c.fillStyle = '#59627a'; rr(c, cx + 84 + k * 10, G - 20, 8, 20, 1); c.fillStyle = hue; c.fillRect(cx + 86 + k * 10, G - 16, 4, on ? 4 + ((t * 6 + k * 3) % 8) : 4); }
+    if (tier >= 3) { c.fillStyle = '#2a3f8a'; c.beginPath(); c.moveTo(cx - 30, G - 84); c.lineTo(cx + 30, G - 84); c.lineTo(cx + 24, G - 70); c.lineTo(cx - 24, G - 70); c.closePath(); c.fill(); }
+  }
+}
+function propsFront(c, id, tier, cx, G, t, on, prog, lift, col) {
+  if (!on) return;
+  const y = G - lift;
+  if (id === 'wash') {
+    c.fillStyle = 'rgba(160,215,255,.85)';
+    for (let k = 0; k < 10; k++) c.fillRect(cx - 34 + (k * 37) % 68, G - 60 + (t * 80 + k * 17) % 44, 1.6, 5);
+    c.fillStyle = `rgba(255,255,255,${0.75 * Math.sin(Math.min(prog, 1) * Math.PI)})`;
+    for (let k = 0; k < 7; k++) dot(c, cx - 30 + k * 10, y - 26 + Math.sin(k * 2.1 + t * 3) * 4, 3 + k % 3);
+    if (tier >= 2) for (const s of [-1, 1]) { c.fillStyle = '#ff7a59'; dot(c, cx + s * 42, G - 22, 9); c.strokeStyle = '#ffd0c2'; c.lineWidth = 2; for (let k = 0; k < 4; k++) { const a = t * 10 * s + k * TAU / 4; c.beginPath(); c.moveTo(cx + s * 42, G - 22); c.lineTo(cx + s * 42 + Math.cos(a) * 9, G - 22 + Math.sin(a) * 9); c.stroke(); } }
+  } else if (id === 'oil') {
+    c.fillStyle = '#12151b'; rr(c, cx - 12, G - 3, 24, 3, 1);
+    c.fillStyle = '#e9a52f'; c.fillRect(cx - 1, y - 6 + (t * 30) % Math.max(lift, 4), 2, 4);
+  } else if (id === 'engine') {
+    c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx - 34, y - 23); c.lineTo(cx - 24, y - 40); c.stroke();
+    c.fillStyle = '#ffe07a';
+    for (let k = 0; k < 4; k++) { const a = t * 13 + k * 1.9; dot(c, cx - 28 + Math.cos(a) * 9, y - 26 + Math.sin(a * 1.3) * 6, 1.4); }
+  } else if (id === 'paint') {
+    c.fillStyle = mix(col, '#ffffff', .2); c.globalAlpha = .35 + .15 * Math.sin(t * 20);
+    c.beginPath(); c.moveTo(cx + 44, y - 24); c.lineTo(cx + 18, y - 34); c.lineTo(cx + 18, y - 12); c.closePath(); c.fill(); c.globalAlpha = 1;
+  } else if (id === 'ev') {
+    c.globalAlpha = .55 + .45 * Math.sin(t * 7); c.fillStyle = '#ffe07a';
+    c.beginPath(); c.moveTo(cx + 3, y - 60); c.lineTo(cx - 6, y - 47); c.lineTo(cx, y - 47); c.lineTo(cx - 3, y - 38); c.lineTo(cx + 6, y - 51); c.lineTo(cx, y - 51); c.closePath(); c.fill(); c.globalAlpha = 1;
+  }
+}
+
+const SPOTS = [52, -52, 68, -68];
+function drawLane(L, t, dt) {
+  const c = L.ctx, w = L.w, h = L.h, i = L.i, b = S.cur, s = S.br[b].st[i], v = L.v, st = ST[i], B = BR[b];
+  const G = h - 16, cx = w / 2, tier = Math.min(3, miles(s.lv)), gap = gapTime();
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // wall, station colour band, window, floor
+  c.fillStyle = B.wall; c.fillRect(0, 0, w, G);
+  c.fillStyle = B.trim; for (let x = (w % 44) / 2; x < w; x += 44) c.fillRect(x, 6, 1, G - 6);
+  c.fillStyle = st.hue; c.fillRect(0, 0, w, 5);
+  c.fillStyle = B.sky; rr(c, 14, 30, 30, 22, 2); c.fillStyle = B.trim; c.fillRect(28, 30, 2, 22);
+  c.fillStyle = '#262c3a'; c.fillRect(0, G, w, h - G);
+  c.fillStyle = '#ffc531'; c.fillRect(cx - 50, G + 6, 100, 2); c.fillRect(cx - 50, G + 6, 2, 8); c.fillRect(cx + 48, G + 6, 2, 8);
+
+  const busy = s.g <= 0, on = busy && (s.w > 0 || v.swing > .05), prog = s.p / st.time;
+  propsBack(c, st.id, tier, cx, G, t, on, st.hue);
+
+  // car: leaving to the left, then the next one arriving from the right
+  const lift = busy && (st.id === 'oil' || st.id === 'tires') ? (st.id === 'oil' && tier < 2 ? 5 : 9) * Math.min(1, prog * 6 + .2) : 0;
+  let x = cx, col = v.color, moving = false;
+  if (!busy) {
+    const f = 1 - s.g / gap; moving = true;
+    if (f < .5) { const e = (f * 2) ** 2; x = cx + (-cx - 60) * e; col = v.prev; }
+    else { const e = 1 - (1 - (f - .5) * 2) ** 2; x = w + 60 + (cx - w - 60) * e; }
+  }
+  if (st.id === 'paint') col = busy ? mix('#9aa0aa', v.color, Math.min(1, prog)) : (moving && col === v.color ? '#9aa0aa' : col);
+  const rot = moving ? -x / 7 : (on && st.id === 'tires' ? t * 14 : 0);
+  car(c, x, G, col, rot, lift);
+  propsFront(c, st.id, tier, cx, G, t, on, prog, lift, col);
+
+  // crew: hired workers, or the owner while the station has no staff
+  if (s.w) for (let k = 0; k < s.w; k++) person(c, cx + SPOTS[k], G, '#3d55a8', st.hue, -Math.sign(SPOTS[k]), on ? Math.sin(t * 11 + k * 2) : 0);
+  else person(c, cx + SPOTS[0], G, '#d9792b', '#ffc531', -1, Math.sin(v.swing * Math.PI * 2));
+  v.swing = Math.max(0, v.swing - dt * 4);
+
+  // progress
+  if (busy) {
+    c.fillStyle = 'rgba(0,0,0,.45)'; rr(c, cx - 46, 12, 92, 8, 4);
+    if (prog > 0) { c.fillStyle = '#62e3a4'; rr(c, cx - 45, 13, Math.max(6, 90 * Math.min(1, prog)), 6, 3); }
+  }
+  // earnings
+  c.font = '700 14px Rubik, Arial, sans-serif'; c.textAlign = 'center'; c.direction = 'ltr';
+  for (const f of v.fl) {
+    f.life -= dt * .9; c.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
+    c.fillStyle = '#12151b'; c.fillText(f.txt, cx + 1, G - 44 - (1 - f.life) * 34 + 1);
+    c.fillStyle = '#62e3a4'; c.fillText(f.txt, cx, G - 44 - (1 - f.life) * 34);
+  }
+  c.globalAlpha = 1;
+  if (v.fl.length && v.fl[0].life <= 0) v.fl.shift();
+}
+
+/* ---------- Loop ---------- */
+let last = 0, uiT = 0, saveT = 0;
+function frame(now) {
+  let dt = (now - last) / 1000; last = now;
+  if (dt > 3) { away(dt); dt = 0; }
+  dt = Math.min(dt, .25);
+  tick(dt);
+  elMoney.textContent = cashStr(S.money);
+  for (const L of lanes) if (L && !L.locked) drawLane(L, now / 1000, dt);
+  if ((uiT += dt) > .2) { uiT = 0; refresh(); }
+  if ((saveT += dt) > 5) { saveT = 0; save(); }
+  requestAnimationFrame(frame);
+}
+
+function start(data) {
+  const restored = data && data.S;
+  S = restored || load() || fresh();
+  buildTabs(); buildLanes();
+  if (!restored) { const gone = (Date.now() - S.t) / 1000; if (gone > 5) away(gone); }
+  window.addEventListener('resize', sizeCanvases);
+  if (window.ResizeObserver) new ResizeObserver(sizeCanvases).observe(elLanes);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  window.addEventListener('pagehide', save);
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ S }));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>

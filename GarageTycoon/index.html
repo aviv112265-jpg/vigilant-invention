@@ -88,6 +88,8 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .sub { font-size: .8125rem; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
 #rate { color: var(--cash); font-weight: 700; }
 .brand { margin: 0; font-size: .9375rem; font-weight: 600; color: var(--muted); text-align: end; }
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#snd { font-size: .8125rem; padding: 0 12px; }
 .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
@@ -180,7 +182,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
               <span id="stars" hidden></span>
             </div>
           </div>
-          <h1 class="brand">אימפריית המוסכים</h1>
+          <div class="side"><h1 class="brand">אימפריית המוסכים</h1><button class="tab" id="snd" aria-pressed="true">צלילים פועלים</button></div>
         </div>
         <div class="tabs" id="tabs" role="tablist" aria-label="סניפים"></div>
       </div>
@@ -288,6 +290,38 @@ const unlockCost = (b, i) => ST[i].unlock * BR[b].mult;
 const starsFor = run => Math.floor(Math.sqrt(run / STAR_UNIT));
 function earn(a) { S.money += a; S.run += a; S.total += a; }
 
+/* ---------- Sound (synthesised, starts after the first touch) ---------- */
+let AC = null, lastCash = 0;
+const sndOn = () => S.snd !== false;
+function wake() {
+  try {
+    if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); }
+    if (AC && AC.state === 'suspended') AC.resume();
+  } catch (e) {}
+}
+function tone(f, d, type, vol, when, slide) {
+  if (!AC || !sndOn()) return;
+  try {
+    const t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol || .06, t + .012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .03);
+  } catch (e) {}
+}
+const seq = (notes, step, d, type, vol) => notes.forEach((f, k) => tone(f, d, type, vol, k * step));
+const SFX = {
+  tap:    () => tone(540, .07, 'triangle', .05, 0, 360),
+  cash:   () => { tone(1319, .09, 'sine', .04); tone(1760, .16, 'sine', .04, .07); },
+  up:     () => tone(440, .11, 'triangle', .06, 0, 880),
+  mile:   () => seq([659, 784, 988, 1319], .08, .18, 'triangle', .07),
+  hire:   () => seq([523, 784], .1, .16, 'sine', .07),
+  open:   () => seq([523, 659, 784, 1047], .1, .22, 'triangle', .07),
+  mgr:    () => seq([392, 523, 659], .09, .2, 'sine', .07),
+  sell:   () => { seq([523, 659, 784, 1047, 1319], .12, .5, 'sine', .06); tone(262, 1, 'triangle', .05); },
+  ui:     () => tone(700, .05, 'sine', .04),
+};
+
 /* ---------- Simulation ---------- */
 function tick(dt) {
   const gap = gapTime();
@@ -301,6 +335,8 @@ function finish(b, i, gap) {
   const s = S.br[b].st[i], amt = price(b, i);
   earn(amt); s.p = 0; s.g = gap;
   if (b === S.cur && lanes[i]) {
+    const nowT = performance.now();
+    if (nowT - lastCash > 320) { lastCash = nowT; SFX.cash(); }
     const v = lanes[i].v;
     v.prev = v.color; v.color = pick(v.color);
     if (v.fl.length < 2) v.fl.push({ txt: '+' + cashStr(amt), life: 1 });
@@ -311,6 +347,7 @@ function tap(i) {
   if (!s.lv || !lanes[i]) return;
   lanes[i].v.swing = 1;
   if (s.g > 0) return;
+  SFX.tap();
   s.p += Math.max(0.5 * speedMult(s.lv), ST[i].time * 0.08);
   if (s.p >= ST[i].time) finish(S.cur, i, gapTime());
 }
@@ -319,38 +356,42 @@ function tap(i) {
 function buyUp(i) {
   const p = upPlan(S.cur, i);
   if (S.money < p.cost) return;
-  S.money -= p.cost; S.br[S.cur].st[i].lv += p.n; refresh();
+  const st = S.br[S.cur].st[i], before = miles(st.lv);
+  S.money -= p.cost; st.lv += p.n; refresh();
+  if (miles(st.lv) > before) SFX.mile(); else SFX.up();
 }
 function hire(i) {
   const s = S.br[S.cur].st[i], c = workerCost(S.cur, i);
   if (s.w >= MAX_W || S.money < c) return;
-  S.money -= c; s.w++; refresh();
+  S.money -= c; s.w++; refresh(); SFX.hire();
 }
 function unlock(i) {
   const c = unlockCost(S.cur, i);
   if (S.money < c) return;
-  S.money -= c; S.br[S.cur].st[i].lv = 1; buildLanes();
+  S.money -= c; S.br[S.cur].st[i].lv = 1; buildLanes(); SFX.open();
 }
 function buyBranch() {
   const b = S.br.length;
   if (b >= BR.length || S.money < BR[b].cost) return;
   S.money -= BR[b].cost; S.br.push(newBranch()); S.cur = b;
-  closeSheet(); buildTabs(); buildLanes(); toast('נפתח סניף חדש: ' + BR[b].name);
+  closeSheet(); buildTabs(); buildLanes(); toast('נפתח סניף חדש: ' + BR[b].name); SFX.open();
 }
 function hireMgr(id) {
   const m = MG.find(m => m.id === id);
   if (!m || S.mgr[id] || S.money < m.cost) return;
-  S.money -= m.cost; S.mgr[id] = 1; openSheet('mgr'); refresh();
+  S.money -= m.cost; S.mgr[id] = 1; openSheet('mgr'); refresh(); SFX.mgr();
 }
 function sell() {
   const g = starsFor(S.run);
   if (g < 1) return;
-  S = fresh(S.stars + g, S.total, S.buy);
+  const snd = S.snd;
+  S = fresh(S.stars + g, S.total, S.buy); S.snd = snd; SFX.sell();
   closeSheet(); buildTabs(); buildLanes(); save();
   toast('הרשת נמכרה. קיבלתם ' + fmt(g) + ' כוכבי מוניטין');
 }
 function wipe() {
-  S = fresh(); closeSheet(); buildTabs(); buildLanes(); save(); toast('המשחק אופס');
+  const snd = S.snd;
+  S = fresh(); S.snd = snd; closeSheet(); buildTabs(); buildLanes(); save(); toast('המשחק אופס');
 }
 
 /* ---------- DOM ---------- */
@@ -370,7 +411,7 @@ function buildTabs() {
     t.textContent = owned ? BR[b].name : BR[b].name + ' · נעול';
     t.onclick = () => {
       if (!owned) return openSheet('branch');
-      if (b !== S.cur) { S.cur = b; buildTabs(); buildLanes(); }
+      if (b !== S.cur) { S.cur = b; buildTabs(); buildLanes(); SFX.ui(); }
     };
     elTabs.appendChild(t);
   }
@@ -515,8 +556,11 @@ elVeil.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetKind) closeSheet(); });
 document.addEventListener('contextmenu', e => { if (e.target.closest('button')) e.preventDefault(); });
 document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('button')) e.preventDefault(); });
-$('openMgr').onclick = () => openSheet('mgr');
-$('openSell').onclick = () => openSheet('sell');
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, wake, true);
+function paintSnd() { $('snd').textContent = sndOn() ? 'צלילים פועלים' : 'צלילים כבויים'; $('snd').setAttribute('aria-pressed', String(sndOn())); }
+$('snd').onclick = () => { S.snd = !sndOn(); paintSnd(); SFX.ui(); save(); };
+$('openMgr').onclick = () => { SFX.ui(); openSheet('mgr'); };
+$('openSell').onclick = () => { SFX.ui(); openSheet('sell'); };
 function toast(msg) {
   elToast.textContent = msg; elToast.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { elToast.hidden = true; }, 3200);
@@ -731,7 +775,7 @@ function frame(now) {
 function start(data) {
   const restored = data && data.S;
   S = restored || load() || fresh();
-  S.buy = 1;
+  S.buy = 1; paintSnd();
   buildTabs(); buildLanes();
   window.addEventListener('resize', sizeCanvases);
   if (window.ResizeObserver) new ResizeObserver(sizeCanvases).observe(elLanes);

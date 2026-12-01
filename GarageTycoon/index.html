@@ -184,17 +184,17 @@ document.documentElement.dir = 'rtl';
 
 /* ---------- Game data ---------- */
 const ST = [
-  { id: 'wash',   name: 'שטיפת רכב',          hue: '#3aa7ff', unlock: 0,    price: 4,    time: 2,  up: 6,    gear: ['מכונת לחץ', 'מנהרת מברשות', 'מנהרה רובוטית'] },
-  { id: 'oil',    name: 'החלפת שמן',          hue: '#e9a52f', unlock: 150,  price: 30,   time: 3,  up: 90,   gear: ['משאבת שמן', 'ליפט הידראולי', 'קו טיפול מהיר'] },
-  { id: 'tires',  name: 'פנצ׳רייה',           hue: '#7d8798', unlock: 2500, price: 260,  time: 4,  up: 1400, gear: ['מכונת צמיגים', 'אקדח פנאומטי', 'איזון ממוחשב'] },
-  { id: 'engine', name: 'מכונאות מנוע',       hue: '#e5533d', unlock: 4e4,  price: 2400, time: 6,  up: 22e3, gear: ['מנוף מנועים', 'מחשב אבחון', 'מעבדת מנועים'] },
-  { id: 'paint',  name: 'פחחות וצבע',         hue: '#a66bea', unlock: 7e5,  price: 24e3, time: 8,  up: 38e4, gear: ['תא צביעה', 'תנור ייבוש', 'רובוט צביעה'] },
-  { id: 'ev',     name: 'טעינה ודיאגנוסטיקה', hue: '#1fa463', unlock: 12e6, price: 28e4, time: 10, up: 7e6,  gear: ['טעינה מהירה', 'סוללות אגירה', 'מרכז רכב חשמלי'] },
+  { id: 'wash',   name: 'שטיפת רכב',          hue: '#3aa7ff', unlock: 0, price: 3,    time: 2,  up: 8,    gear: ['מכונת לחץ', 'מנהרת מברשות', 'מנהרה רובוטית'] },
+  { id: 'oil',    name: 'החלפת שמן',          hue: '#e9a52f', unlock: 300, price: 14,   time: 3,  up: 100,   gear: ['משאבת שמן', 'ליפט הידראולי', 'קו טיפול מהיר'] },
+  { id: 'tires',  name: 'פנצ׳רייה',           hue: '#7d8798', unlock: 5000, price: 90,  time: 4,  up: 1700, gear: ['מכונת צמיגים', 'אקדח פנאומטי', 'איזון ממוחשב'] },
+  { id: 'engine', name: 'מכונאות מנוע',       hue: '#e5533d', unlock: 70000, price: 600, time: 6,  up: 24000, gear: ['מנוף מנועים', 'מחשב אבחון', 'מעבדת מנועים'] },
+  { id: 'paint',  name: 'פחחות וצבע',         hue: '#a66bea', unlock: 800000, price: 4000, time: 8,  up: 280000, gear: ['תא צביעה', 'תנור ייבוש', 'רובוט צביעה'] },
+  { id: 'ev',     name: 'טעינה ודיאגנוסטיקה', hue: '#1fa463', unlock: 8e+06, price: 25000, time: 10, up: 2.8e+06,  gear: ['טעינה מהירה', 'סוללות אגירה', 'מרכז רכב חשמלי'] },
 ];
 const PREMIUM = ['שירות פרימיום', 'חבילת יוקרה', 'מותג מוביל'];
-const PARK_COST = [80, 1500, 4e4, 2e6], STAFF_COST = [100, 1200, 25e3, 6e5, 15e6], WALK_COST = [5e3, 5e5, 5e7];
+const PARK_COST = [150, 4e3, 1.5e5, 5e6], STAFF_COST = [250, 6e3, 2e5, 6e6, 2e8], WALK_COST = [2e4, 2e6, 2e8];
 const MILE = [10, 25, 50, 100, 150, 200, 300, 400, 500, 750, 1000];
-const R = 1.13, STAR_UNIT = 1e7, STAR_BONUS = 0.05;
+const R = 1.15, LV_GAIN = 0.25, STAR_UNIT = 1e6, STAR_BONUS = 0.05;
 const KEY = 'garage-empire-v2';
 const CAR_COLORS = ['#e94f4f', '#f2b134', '#4fb0e9', '#58c98b', '#f3f3f3', '#8d7bf0', '#ff8a5c', '#2f3a55', '#d95fa5'];
 
@@ -233,7 +233,7 @@ function fmt(n) {
 const cashStr = n => '₪' + fmt(n);
 const miles = L => { let c = 0; for (const m of MILE) if (L >= m) c++; return c; };
 const gmult = () => 1 + STAR_BONUS * S.stars;
-const price = i => ST[i].price * S.st[i].lv * 2 ** miles(S.st[i].lv) * 3 ** S.up.pr[i] * gmult();
+const price = i => ST[i].price * (1 + LV_GAIN * (S.st[i].lv - 1)) * 2 ** miles(S.st[i].lv) * 3 ** S.up.pr[i] * gmult();
 const workTime = i => ST[i].time / 2 ** S.up.sp[i];
 const lvCost = i => ST[i].up * R ** (S.st[i].lv - 1);
 const nSlots = () => 2 + S.up.park, nStaff = () => 1 + S.up.staff;
@@ -254,8 +254,8 @@ function upgradeList() {
   if (u.walk < WALK_COST.length) L.push({ id: 'walk', name: 'נעלי עבודה', fx: 'כל העובדים הולכים מהר יותר', cost: WALK_COST[u.walk] });
   ST.forEach((s, i) => {
     if (!S.st[i].lv) return;
-    if (u.sp[i] < 3) L.push({ id: 'sp', i, name: s.gear[u.sp[i]], fx: `${s.name}: הטיפול מהיר פי 2`, cost: s.up * 40 * 100 ** u.sp[i] });
-    if (u.pr[i] < 3) L.push({ id: 'pr', i, name: PREMIUM[u.pr[i]], fx: `${s.name}: רווח פי 3`, cost: s.up * 300 * 100 ** u.pr[i] });
+    if (u.sp[i] < 3) L.push({ id: 'sp', i, name: s.gear[u.sp[i]], fx: `${s.name}: הטיפול מהיר פי 2`, cost: s.up * 25 * 60 ** u.sp[i] });
+    if (u.pr[i] < 3) L.push({ id: 'pr', i, name: PREMIUM[u.pr[i]], fx: `${s.name}: רווח פי 3`, cost: s.up * 60 * 60 ** u.pr[i] });
   });
   return L.sort((a, b) => a.cost - b.cost);
 }

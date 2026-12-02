@@ -1,193 +1,159 @@
 <title>אימפריית המוסכים</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: one screen. Glass header, the garage seen from above on a canvas, glass action bar. Sunset colour wash behind. */
+/* Layout: the whole screen is the garage seen from above (drag to look around). Controls float in the four corners.
+   One committed cartoon look: flat bright colours, thick ink outlines, chunky buttons with a hard drop edge. */
 :root {
-  --base: #ff9a76;
-  --wash: linear-gradient(135deg, #ff6fa5 0%, #ff9966 34%, #ffc371 52%, #f77fbe 72%, #9b6bdf 100%);
-  --ink: #3b1230;
-  --muted: rgba(59, 18, 48, .74);
-  --accent: #c2204c;
-  --accent-text: #b01a43;
-  --accent-hi: #e2496f;
-  --on-accent: #ffffff;
-  --cash: #0a6a3c;
-  --glass: rgba(255, 255, 255, .28);
-  --glass-strong: rgba(255, 255, 255, .46);
-  --glass-solid: #ffe9e0;
-  --well: rgba(255, 255, 255, .32);
-  --edge: rgba(255, 255, 255, .62);
-  --lift: 0 12px 34px rgba(120, 30, 60, .18);
-  --shine: inset 0 1px 0 rgba(255, 255, 255, .75), inset 0 0 0 1px rgba(255, 255, 255, .1);
-  --press: inset 0 -2px 0 rgba(0, 0, 0, .14);
-  --blur: saturate(190%) blur(28px);
-  --veil: rgba(70, 20, 50, .38);
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif;
+  color-scheme: light;
+  --ink: #1d2440;
+  --paper: #fff7e6;
+  --paper-2: #ffe7b8;
+  --muted: #5d6280;
+  --sun: #ffc928;
+  --sun-d: #c98a00;
+  --leaf: #6fe05a;
+  --leaf-d: #2f9a2a;
+  --sky: #5cc0ff;
+  --sky-d: #1f7fd6;
+  --berry: #ff5a7a;
+  --off: #cfd3dc;
+  --off-d: #9aa0b2;
+  --cash: #177a2c;
+  --font: "Fredoka", "Rubik", "Arial Hebrew", "Segoe UI", Arial, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  color-scheme: dark;
-  --base: #5a1f4a;
-  --wash: linear-gradient(135deg, #8a1f55 0%, #a8432f 36%, #b0652a 52%, #7a2a6a 72%, #3d2278 100%);
-  --ink: #ffffff; --muted: rgba(255, 255, 255, .76);
-  --accent: #cf2a58; --accent-text: #ffb3c8; --accent-hi: #e9567f; --cash: #8ff5bf;
-  --glass: rgba(40, 14, 34, .36); --glass-strong: rgba(40, 14, 34, .54); --glass-solid: #4a1b3c;
-  --well: rgba(255, 255, 255, .1); --edge: rgba(255, 255, 255, .2);
-  --lift: 0 14px 36px rgba(0, 0, 0, .42);
-  --shine: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .04);
-  --blur: saturate(135%) blur(28px); --veil: rgba(0, 0, 0, .5);
-} }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --base: #5a1f4a;
-  --wash: linear-gradient(135deg, #8a1f55 0%, #a8432f 36%, #b0652a 52%, #7a2a6a 72%, #3d2278 100%);
-  --ink: #ffffff; --muted: rgba(255, 255, 255, .76);
-  --accent: #cf2a58; --accent-text: #ffb3c8; --accent-hi: #e9567f; --cash: #8ff5bf;
-  --glass: rgba(40, 14, 34, .36); --glass-strong: rgba(40, 14, 34, .54); --glass-solid: #4a1b3c;
-  --well: rgba(255, 255, 255, .1); --edge: rgba(255, 255, 255, .2);
-  --lift: 0 14px 36px rgba(0, 0, 0, .42);
-  --shine: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .04);
-  --blur: saturate(135%) blur(28px); --veil: rgba(0, 0, 0, .5);
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
-  background: var(--base); color: var(--ink); overflow: hidden;
-  font-family: var(--font); font-size: 1.0625rem; line-height: 1.4;
+  background: #7ed957; color: var(--ink); overflow: hidden;
+  font-family: var(--font); font-size: 1.0625rem; font-weight: 500; line-height: 1.35;
   -webkit-tap-highlight-color: transparent;
 }
-body::before {
-  content: ""; position: fixed; inset: 0 0 auto; z-index: 10;
-  height: env(safe-area-inset-top, 0px); background: var(--base);
-}
-.wash { position: fixed; inset: -60%; z-index: 0; background: var(--wash); animation: drift 120s linear infinite; pointer-events: none; }
-@keyframes drift { to { transform: rotate(360deg); } }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+button:focus-visible { outline: 3px solid var(--sky-d); outline-offset: 2px; }
 .n { direction: ltr; unicode-bidi: isolate; display: inline-block; font-variant-numeric: tabular-nums; }
-.glass {
-  background: var(--glass); border: 1px solid var(--edge);
-  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-  box-shadow: var(--lift), var(--shine); border-radius: 22px;
-}
-.glass.strong { background: var(--glass-strong); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--glass-solid); } }
-@media (prefers-reduced-transparency: reduce) { .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
-/* One screen: header, the garage seen from above, action bar */
-#app {
-  position: relative; z-index: 1; height: 100%; max-width: 560px; margin-inline: auto;
-  display: flex; flex-direction: column; gap: 10px; padding-block: 10px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
+#stage { position: fixed; inset: 0; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+
+/* shared cartoon surfaces */
+.card { background: var(--paper); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); }
+.btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  min-height: 52px; padding: 6px 14px; border-radius: 16px; text-align: center; min-width: 0;
+  font-size: 1rem; font-weight: 700; line-height: 1.15; color: var(--ink);
+  background: var(--sun); border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink), inset 0 -5px 0 var(--sun-d), inset 0 3px 0 rgba(255, 255, 255, .55);
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease);
 }
-.hud { flex: none; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
-.hud-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.btn .n { font-size: .875rem; font-weight: 600; }
+.btn.primary { background: var(--leaf); box-shadow: 0 5px 0 var(--ink), inset 0 -5px 0 var(--leaf-d), inset 0 3px 0 rgba(255, 255, 255, .55); }
+.btn.ghost { background: var(--paper-2); box-shadow: 0 5px 0 var(--ink), inset 0 -5px 0 #e6c98a; }
+.btn:disabled { background: var(--off); color: #6c7187; cursor: default; box-shadow: 0 5px 0 var(--ink), inset 0 -5px 0 var(--off-d); }
+.btn:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink), inset 0 -3px 0 rgba(0, 0, 0, .18); }
+
+/* corners */
+.corner { position: fixed; z-index: 5; }
+.tr { top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(16px, env(safe-area-inset-right, 0px)); width: min(260px, calc(100% - 104px)); display: flex; flex-direction: column; gap: 10px; }
+.tl { top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(16px, env(safe-area-inset-left, 0px)); }
+.br { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); right: max(16px, env(safe-area-inset-right, 0px)); }
+.bl { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); left: max(16px, env(safe-area-inset-left, 0px)); }
+
+.cashbox { padding: 8px 12px 8px 12px; display: flex; align-items: center; gap: 10px; }
+.coin { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--sun); border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 var(--sun-d); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.05rem; }
+.cash { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+#money { font-weight: 700; font-size: 1.5rem; }
+.sub { font-size: .8125rem; color: var(--muted); display: flex; gap: 2px 8px; flex-wrap: wrap; }
+#rate { color: var(--cash); font-weight: 700; }
+#stars { color: #9a5b00; font-weight: 600; }
 .mission {
-  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  min-height: 44px; padding: 6px 12px; border-radius: 12px; text-align: start; width: 100%;
-  font-size: .875rem; font-weight: 600; line-height: 1.25;
-  background: var(--well); border: 1px solid var(--edge); box-shadow: var(--shine), var(--press);
-  transition: transform .25s var(--ease);
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 46px; padding: 6px 12px; text-align: start; width: 100%;
+  font-size: .875rem; font-weight: 600; line-height: 1.2; color: var(--ink);
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink);
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease);
 }
-.mission i { position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; background: var(--accent); opacity: .22; transition: width .3s var(--ease); }
+.mission i { position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; background: var(--sky); opacity: .55; transition: width .3s var(--ease); }
 .mission span { position: relative; }
 .mission .mcnt { flex: none; font-weight: 700; }
-.mission.ready { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); border-color: rgba(255, 255, 255, .3); color: var(--on-accent); }
+.mission.ready { background: var(--leaf); box-shadow: 0 5px 0 var(--ink), inset 0 -5px 0 var(--leaf-d); animation: hop 1s var(--ease) infinite; }
 .mission.ready i { opacity: 0; }
-.mission.ready:active { transform: scale(.98); }
-.cash { display: flex; flex-direction: column; min-width: 0; }
-#money { font-weight: 700; font-size: 1.75rem; line-height: 1.1; }
-.sub { font-size: .8125rem; color: var(--muted); display: flex; gap: 4px 10px; flex-wrap: wrap; }
-#rate { color: var(--cash); font-weight: 700; }
-.tog { display: flex; gap: 6px; flex: none; }
-.chip {
-  min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: .8125rem; font-weight: 600;
-  background: var(--well); border: 1px solid var(--edge); box-shadow: var(--shine);
-  transition: transform .25s var(--ease);
-}
-.chip[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--on-accent); }
-.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
-.chip:active { transform: scale(.96); }
+.mission.ready:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); animation: none; }
+@keyframes hop { 50% { transform: translateY(-3px); } }
 
-#stage { position: relative; flex: 1; min-height: 0; }
-#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
-#pop { position: absolute; width: 208px; padding: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 3; }
-#pop h2 { margin: 0; font-size: 1.1875rem; line-height: 1.2; font-weight: 700; }
+.sq { width: 52px; height: 52px; min-height: 52px; padding: 0; background: var(--sky); box-shadow: 0 5px 0 var(--ink), inset 0 -5px 0 var(--sky-d), inset 0 3px 0 rgba(255, 255, 255, .55); }
+.fab { position: fixed; flex-direction: row; gap: 8px; min-height: 60px; padding: 6px 16px 10px; font-size: 1.0625rem; }
+.fab svg { flex: none; }
+.fab .lbl { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.sub2 { font-size: .75rem; font-weight: 500; color: var(--ink); opacity: .75; max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fab.sky { background: var(--sky); box-shadow: 0 5px 0 var(--ink), inset 0 -5px 0 var(--sky-d), inset 0 3px 0 rgba(255, 255, 255, .55); }
+.fab.ready::after {
+  content: "!"; position: absolute; top: -10px; inset-inline-end: -8px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--berry); color: #fff; border: 3px solid var(--ink); font-size: .9rem; font-weight: 700; line-height: 20px; text-align: center;
+  animation: hop .8s var(--ease) infinite;
+}
+
+/* station card */
+#pop { position: absolute; width: 214px; padding: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+#pop h2 { margin: 0; font-size: 1.1875rem; line-height: 1.15; font-weight: 700; }
 .pop-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.lv { font-size: .8125rem; font-weight: 600; padding: 3px 10px; border-radius: 10px; background: var(--well); box-shadow: var(--shine); white-space: nowrap; }
+.lv { font-size: .8125rem; font-weight: 700; padding: 2px 9px; border-radius: 10px; background: var(--ink); color: #fff; white-space: nowrap; }
 .stats { margin: 0; font-size: .9375rem; color: var(--muted); }
-.stats b { color: var(--ink); font-weight: 600; }
+.stats b { color: var(--ink); font-weight: 700; }
 .mile { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; color: var(--muted); }
-.bar { height: 6px; background: var(--well); border-radius: 3px; overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; }
+.bar { height: 12px; background: #fff; border: 2.5px solid var(--ink); border-radius: 7px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--sky); }
 
-.btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  min-height: 54px; padding: 6px 14px; border-radius: 16px; text-align: center; min-width: 0;
-  font-size: .9375rem; font-weight: 600; line-height: 1.2;
-  background: var(--well); border: 1px solid var(--edge);
-  box-shadow: 0 6px 14px rgba(90, 20, 50, .16), var(--shine), var(--press);
-  transition: transform .25s var(--ease), opacity .25s var(--ease);
-}
-.btn .n { font-size: .8125rem; font-weight: 400; }
-.btn.primary { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); border-color: rgba(255, 255, 255, .3); color: var(--on-accent); }
-.btn:disabled { opacity: .5; cursor: default; box-shadow: var(--shine); }
-.btn:not(:disabled):active { transform: scale(.96); }
-.btn.ghost { color: var(--muted); }
-
-.dock { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-.dock .btn { flex: 1; }
-.sub2 { font-size: .75rem; font-weight: 400; color: var(--muted); }
-#openBr.ready { border-color: var(--accent); }
-#openBr.ready .sub2 { color: var(--accent-text); font-weight: 600; }
-#openUp.ready::after { content: "יש שדרוג זמין"; font-size: .75rem; font-weight: 400; }
-
-.veil { position: fixed; inset: 0; z-index: 20; background: var(--veil); display: flex; align-items: flex-end; justify-content: center; padding: 0 max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
-.sheet { width: min(100%, 520px); max-height: 86%; overflow: hidden; display: flex; flex-direction: column; }
-.sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; }
-.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }
-.sheet h2 { font-size: 1.75rem; line-height: 1.15; margin: 0; font-weight: 700; }
-.sheet .x {
-  flex: none; width: 44px; height: 44px; padding: 0; border-radius: 14px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--well); border: 1px solid var(--edge);
-  box-shadow: 0 6px 14px rgba(90, 20, 50, .16), var(--shine), var(--press);
-  transition: transform .25s var(--ease);
-}
-.sheet .x:active { transform: scale(.96); }
-.sheet p { margin: 0; color: var(--muted); font-size: .9375rem; }
+/* sheets */
+.veil { position: fixed; inset: 0; z-index: 20; background: rgba(29, 36, 64, .55); display: flex; align-items: flex-end; justify-content: center; padding: 0 max(10px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+.sheet { width: min(100%, 520px); max-height: 84%; overflow: hidden; display: flex; flex-direction: column; border-radius: 22px; box-shadow: 0 7px 0 var(--ink); }
+.sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--sun); border-bottom: 3px solid var(--ink); }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.sheet h2 { font-size: 1.5rem; line-height: 1.15; margin: 0; font-weight: 700; }
+.sheet p { margin: 8px 0 0; color: var(--muted); font-size: .9375rem; }
 .sheet p b { color: var(--ink); }
+.sheet .x {
+  flex: none; width: 44px; height: 44px; padding: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  background: var(--berry); color: #fff; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink), inset 0 -4px 0 #c93355;
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease);
+}
+.sheet .x:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .big { font-size: 1.75rem; line-height: 1.1; color: var(--cash); font-weight: 700; }
-.row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--edge); }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 0 6px; border-top: 3px dotted #e2cfa3; }
+.sheet-body > .row:first-child { border-top: 0; }
 .row > div { flex: 1; min-width: 0; }
-.ico {
-  position: relative; flex: none; width: 52px; height: 52px; border-radius: 14px;
-  display: flex; align-items: center; justify-content: center;
-  background: #ffffff; border: 1px solid var(--edge); box-shadow: 0 4px 10px rgba(90, 20, 50, .14), var(--press);
-}
-.bdg {
-  position: absolute; inset-block-end: -6px; inset-inline-end: -6px;
-  font-size: .6875rem; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 7px;
-  border: 1.5px solid #ffffff; color: #ffffff;
-}
-.bdg.sp { background: #1f6fd6; }
-.bdg.pr { background: #b97800; }
-.row strong { display: block; font-weight: 600; }
+.row strong { display: block; font-weight: 700; }
 .row span.fx { font-size: .8125rem; color: var(--muted); }
 .row .btn { flex: none; min-width: 96px; }
+.ico {
+  position: relative; flex: none; width: 54px; height: 54px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+}
+.bdg {
+  position: absolute; inset-block-end: -9px; inset-inline-end: -9px;
+  font-size: .6875rem; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 8px;
+  border: 2.5px solid var(--ink); color: #fff;
+}
+.bdg.sp { background: var(--sky-d); }
+.bdg.pr { background: #b97800; }
 #toast {
   position: fixed; inset-inline: 0; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 30;
   margin-inline: auto; width: fit-content; max-width: calc(100% - 32px);
-  padding: 10px 16px; border-radius: 14px; font-size: .9375rem; font-weight: 600;
+  padding: 9px 16px; font-size: .9375rem; font-weight: 600; border-radius: 16px;
 }
-@media (prefers-reduced-motion: reduce) { .wash { animation: none; } .btn:not(:disabled):active, .chip:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mission.ready, .fab.ready::after { animation: none; } }
 </style>
 
-<div class="wash" aria-hidden="true"></div>
 <div id="app" dir="rtl" lang="he">
-  <header class="hud glass strong">
-    <div class="hud-top">
+  <main id="stage">
+    <canvas id="cv" role="img" aria-label="המוסך במבט מלמעלה: כביש, סככת חנייה, עובדים ועמדות שירות. אפשר לגרור כדי להסתכל מסביב"></canvas>
+    <div id="pop" class="card" hidden></div>
+  </main>
+
+  <div class="corner tr">
+    <div class="cashbox card">
+      <span class="coin" aria-hidden="true">₪</span>
       <div class="cash">
         <span id="money" class="n">₪0</span>
         <div class="sub">
@@ -195,26 +161,25 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
           <span id="stars" hidden></span>
         </div>
       </div>
-      <div class="tog">
-        <button class="chip" id="snd" aria-pressed="true">צלילים</button>
-        <button class="chip" id="mus" aria-pressed="true">מוזיקה</button>
-      </div>
     </div>
     <button id="mission" class="mission"><i></i><span class="mtxt"></span><span class="mcnt n"></span></button>
-  </header>
+  </div>
 
-  <main id="stage">
-    <canvas id="cv" role="img" aria-label="המוסך במבט מלמעלה: רכבים בחנייה, עובדים ועמדות שירות"></canvas>
-    <div id="pop" class="glass strong" hidden></div>
-  </main>
+  <button class="btn sq corner tl" id="openSet" aria-label="הגדרות">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zm9 5.3v-3l-2.3-.5a7 7 0 0 0-.7-1.7l1.3-2-2.1-2.1-2 1.3a7 7 0 0 0-1.7-.7L13.5 2.5h-3L10 4.8a7 7 0 0 0-1.700.7l-2-1.3-2.100 2.100 1.300 2a7 7 0 0 0-.7 1.700L2.500 10.500v3l2.300.5a7 7 0 0 0 .7 1.700l-1.300 2 2.100 2.100 2-1.300a7 7 0 0 0 1.700.7l.500 2.300h3l.500-2.300a7 7 0 0 0 1.700-.7l2 1.300 2.100-2.100-1.300-2a7 7 0 0 0 .7-1.700z" fill="#fff" stroke="#1d2440" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </button>
 
-  <footer class="dock glass strong">
-    <button class="btn primary" id="openUp">שדרוגים למוסך</button>
-    <button class="btn" id="openBr"><span>סניפים</span><span class="sub2" id="brName"></span></button>
-  </footer>
+  <button class="btn fab corner br" id="openUp">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="#fff" stroke="#1d2440" stroke-width="2" stroke-linejoin="round"/></svg>
+    <span class="lbl"><span>שדרוגים</span></span>
+  </button>
+  <button class="btn fab sky corner bl" id="openBr">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M3 21V10l9-6 9 6v11z" fill="#fff" stroke="#1d2440" stroke-width="2" stroke-linejoin="round"/><rect x="8" y="13" width="8" height="8" fill="#ffc928" stroke="#1d2440" stroke-width="2"/></svg>
+    <span class="lbl"><span>מוסכים</span><span class="sub2" id="brName"></span></span>
+  </button>
 
-  <div class="veil" id="veil" hidden><div class="sheet glass strong" id="sheet" role="dialog" aria-modal="true"></div></div>
-  <div id="toast" class="glass strong" role="status" hidden></div>
+  <div class="veil" id="veil" hidden><div class="sheet card" id="sheet" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" class="card" role="status" hidden></div>
 </div>
 
 <script>
@@ -233,9 +198,9 @@ const ST = [
   { id: 'ev',     name: 'טעינה ודיאגנוסטיקה', hue: '#1fa463', unlock: 8e6, price: 25e3,  time: 10, up: 28e5,  gear: ['טעינה מהירה', 'סוללות אגירה', 'מרכז רכב חשמלי'] },
 ];
 const BR = [
-  { name: 'מוסך השכונה',        mult: 1,   cost: 0,      ground: '#5bb868', tuft: '#4fa85c', floor: '#ece6da', wall: '#b9b0a0' },
-  { name: 'מוסך מרכז העיר',     mult: 1e4, cost: 2.5e7,  ground: '#b9b4aa', tuft: '#a8a297', floor: '#e4e7eb', wall: '#8f98a6' },
-  { name: 'מוסך אזור התעשייה',  mult: 1e8, cost: 2.5e11, ground: '#cdb98f', tuft: '#bba67c', floor: '#e8e1d0', wall: '#8a7b63' },
+  { name: 'מוסך השכונה',        mult: 1,   cost: 0,      ground: '#7ed957', tuft: '#6cc94a', floor: '#ece6da', wall: '#b9b0a0' },
+  { name: 'מוסך מרכז העיר',     mult: 1e4, cost: 2.5e7,  ground: '#cfc9bb', tuft: '#bdb6a6', floor: '#e4e7eb', wall: '#8f98a6' },
+  { name: 'מוסך אזור התעשייה',  mult: 1e8, cost: 2.5e11, ground: '#dcc795', tuft: '#c9b27d', floor: '#e8e1d0', wall: '#8a7b63' },
 ];
 const PREMIUM = ['שירות פרימיום', 'חבילת יוקרה', 'מותג מוביל'];
 const PARK_COST = [150, 4e3, 1.5e5, 5e6], STAFF_COST = [250, 6e3, 2e5, 6e6, 2e8], WALK_COST = [2e4, 2e6, 2e8];
@@ -468,7 +433,7 @@ function tickBranch(dt, visible) {
     if ((spawnT[k] -= dt) <= 0) {
       spawnT[k] = .5 + Math.random();
       const vip = Math.random() < .08;
-      cars.push({ slot: k, x: W + 40, y: ROAD_Y, ang: -Math.PI / 2, st: 'in1', svc: pickService(), vip, type: vip ? 'sport' : rnd(CAR_MIX), color: vip ? '#f2c230' : rnd(CAR_COLORS), claimed: false });
+      cars.push({ slot: k, x: W + 190, y: ROAD_Y, ang: -Math.PI / 2, st: 'in1', svc: pickService(), vip, type: vip ? 'sport' : rnd(CAR_MIX), color: vip ? '#f2c230' : rnd(CAR_COLORS), claimed: false });
     }
   }
   for (const c of cars) {
@@ -478,7 +443,7 @@ function tickBranch(dt, visible) {
     else if (c.st === 'out1') { c.y -= CAR_V * .7 * dt; if (c.y <= ROAD_Y) { c.y = ROAD_Y; c.st = 'out2'; } }
     else if (c.st === 'out2') { turn(c, -Math.PI / 2, dt); c.x -= CAR_V * dt; }
   }
-  cars = cars.filter(c => c.x > -50);
+  cars = cars.filter(c => c.x > -210);
   while (workers.length < nStaff()) workers.push({ x: homeX(workers.length), y: HOME_Y, st: 'idle', face: 0, t: 0 });
   const v = walkV();
   workers.forEach((w, k) => {
@@ -546,13 +511,13 @@ function buyUpgrade(n) {
 }
 function goBranch(b) {
   if (b >= S.br.length) return;
-  S.cur = b; use(b); closeSheet(); closePop(); SFX.ui(); refresh();
+  S.cur = b; use(b); closeSheet(); closePop(); SFX.ui(); camSet = false; size(); refresh();
 }
 function buyBranch() {
   const b = S.br.length;
   if (b >= BR.length || S.money < BR[b].cost) return;
   S.money -= BR[b].cost; S.br.push(newBranch()); worlds.push(newWorld());
-  S.cur = b; use(b); closeSheet(); closePop(); SFX.open(); confetti(W / 2, 300, 60);
+  S.cur = b; use(b); closeSheet(); closePop(); SFX.open(); camSet = false; size(); confetti(W / 2, 300, 60);
   toast('נפתח סניף חדש: ' + BR[b].name); refresh();
 }
 function collectTip(t) {
@@ -580,12 +545,22 @@ const elMoney = $('money'), elRate = $('rate'), elStars = $('stars'), elStage = 
 const elPop = $('pop'), elVeil = $('veil'), elSheet = $('sheet'), elToast = $('toast'), elMission = $('mission');
 let dpr = 1, scale = 1, offX = 0, offY = 0, popI = -1, sheetKind = null, toastT = 0;
 
+const VIEW = { x0: -120, x1: 480, y0: -125, y1: 735 };
+let camX = 180, camY = 290, vw = 360, vh = 600, camSet = false;
+function clampCam() {
+  const hw = vw / 2 / scale, hh = vh / 2 / scale;
+  camX = hw * 2 >= VIEW.x1 - VIEW.x0 ? (VIEW.x0 + VIEW.x1) / 2 : Math.max(VIEW.x0 + hw, Math.min(VIEW.x1 - hw, camX));
+  camY = hh * 2 >= VIEW.y1 - VIEW.y0 ? (VIEW.y0 + VIEW.y1) / 2 : Math.max(VIEW.y0 + hh, Math.min(VIEW.y1 - hh, camY));
+  offX = vw / 2 - camX * scale; offY = vh / 2 - camY * scale;
+  if (popI >= 0) placePop();
+}
 function size() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = elStage.clientWidth || 360, h = elStage.clientHeight || 600;
-  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  scale = Math.min(w / W, h / H); offX = (w - W * scale) / 2; offY = (h - H * scale) / 2;
-  if (popI >= 0) placePop();
+  vw = elStage.clientWidth || 360; vh = elStage.clientHeight || 600;
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+  scale = Math.min(vw / 384, vh / 640);
+  if (!camSet) { camSet = true; camX = 180; camY = vw < 368 * scale + 580 ? (vh / 2 - 150) / scale - 19 : 290; }
+  clampCam();
 }
 function holdable(btn, fn) {
   let t1, t2;
@@ -617,13 +592,27 @@ function placePop() {
   elPop.style.left = Math.max(4, Math.min(sw - pw - 4, sx - pw / 2)) + 'px';
   elPop.style.top = Math.max(4, top - ph - 6 >= 4 ? top - ph - 6 : Math.min(sh - ph - 4, bot + 6)) + 'px';
 }
-cv.addEventListener('pointerdown', e => {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - offX) / scale, y = (e.clientY - r.top - offY) / scale;
-  const tip = tips.find(t => Math.hypot(t.x - x, t.y - y) < 24);
+function tapAt(cx, cy) {
+  const r = cv.getBoundingClientRect(), x = (cx - r.left - offX) / scale, y = (cy - r.top - offY) / scale;
+  const tip = tips.find(t => Math.hypot(t.x - x, t.y - y) < 26);
   if (tip) return collectTip(tip);
   const i = PADS.findIndex(p => Math.abs(x - p[0]) < 48 && Math.abs(y - p[1]) < 42);
   if (i < 0 || i === popI) return closePop();
   SFX.ui(); openPop(i);
+}
+/* drag to look around the neighbourhood; a touch that does not move is a tap */
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+  drag.moved = true; cv.style.cursor = 'grabbing';
+  camX = drag.cx - dx / scale; camY = drag.cy - dy / scale; clampCam();
+});
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => {
+  const d = drag; drag = null; cv.style.cursor = '';
+  if (d && !d.moved && ev === 'pointerup') tapAt(e.clientX, e.clientY);
 });
 
 function refresh() {
@@ -691,9 +680,15 @@ function openSheet(kind, d) {
       `<div class="row">${icon(u)}<div><strong>${u.name}</strong><span class="fx">${u.fx}</span></div>
         <button class="btn primary" data-act="buy" data-n="${n}" data-cost="${u.cost}"><span>קנייה</span><span class="n">${cashStr(u.cost)}</span></button></div>`).join('')
       : `<p>כל השדרוגים של הסניף הזה נקנו. עמדות חדשות יוסיפו שדרוגים נוספים.</p>`);
+  } else if (kind === 'set') {
+    h = `<h2>הגדרות</h2>
+      <div class="row"><div><strong>צלילים</strong><span class="fx">תשלום, שדרוג, טיפים ועוד</span></div><button class="btn ${sndOn() ? 'primary' : 'ghost'}" data-act="snd">${sndOn() ? 'פועל' : 'כבוי'}</button></div>
+      <div class="row"><div><strong>מוזיקת רקע</strong><span class="fx">מנגינה שמתנגנת בזמן המשחק</span></div><button class="btn ${musOn() ? 'primary' : 'ghost'}" data-act="mus">${musOn() ? 'פועלת' : 'כבויה'}</button></div>
+      <div class="row"><div><strong>התחלה מחדש</strong><span class="fx">מוחק את כל ההתקדמות</span></div><button class="btn ghost" data-act="wipe-ask">מחיקה</button></div>
+      <p>גוררים את המסך כדי להסתכל מסביב למוסך. מקישים על עמדה כדי לשדרג אותה.</p>`;
   } else if (kind === 'br') {
     const g = starsFor(S.run);
-    h = `<h2>סניפים</h2>` + BR.map((b, k) => {
+    h = `<h2>המוסכים שלי</h2>` + BR.map((b, k) => {
       const own = k < S.br.length, next = k === S.br.length;
       const fx = own ? `${S.br[k].st.filter(s => s.lv).length} מתוך ${ST.length} עמדות פתוחות` : `מוסך חדש עם שש עמדות. הלקוחות משלמים פי <span class="n">${fmt(b.mult / BR[k - 1].mult)}</span>`;
       const btn = own ? (k === S.cur ? `<button class="btn" disabled><span>אתם כאן</span></button>` : `<button class="btn primary" data-act="go" data-n="${k}"><span>מעבר</span></button>`)
@@ -709,8 +704,7 @@ function openSheet(kind, d) {
       <p>מוכרים את כל הסניפים על העמדות, העובדים והשדרוגים ומתחילים מחדש. בתמורה מקבלים כוכבי מוניטין, וכל כוכב מוסיף <b>5%</b> לכל ההכנסות לתמיד.</p>
       <div class="row"><div><strong>כוכבים עכשיו</strong><span class="fx">בונוס הכנסות <span class="n">+${fmt(Math.round(S.stars * STAR_BONUS * 100))}%</span></span></div><span class="big n">${fmt(S.stars)}</span></div>
       <div class="row"><div><strong>תקבלו במכירה</strong><span class="fx">עוד <span class="n">${cashStr(need)}</span> רווח לכוכב הבא</span></div><span class="big n">+${fmt(g)}</span></div>`;
-    if (kind === 'sell') h += `<button class="btn primary" data-act="sell-ask2" ${g ? '' : 'disabled'}>${g ? 'מכירת הרשת' : 'צריך להרוויח עוד כדי למכור'}</button>
-      <button class="btn ghost" data-act="wipe-ask">מחיקת כל ההתקדמות</button>`;
+    if (kind === 'sell') h += `<button class="btn primary" data-act="sell-ask2" ${g ? '' : 'disabled'}>${g ? 'מכירת הרשת' : 'צריך להרוויח עוד כדי למכור'}</button>`;
     else h += `<p><b>בטוחים? אי אפשר לבטל את המכירה.</b></p><button class="btn primary" data-act="sell">כן, למכור ולהתחיל מחדש</button>`;
   } else if (kind === 'wipe') {
     h = `<h2>מחיקת כל ההתקדמות</h2><p>הכסף, הסניפים וגם כוכבי המוניטין יימחקו. <b>אי אפשר לשחזר.</b></p>
@@ -730,6 +724,8 @@ elVeil.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
   const a = t.dataset.act;
   if (a === 'close') closeSheet();
+  else if (a === 'snd') { S.snd = !sndOn(); SFX.ui(); save(); openSheet('set'); }
+  else if (a === 'mus') { setMusic(!musOn()); save(); openSheet('set'); }
   else if (a === 'buy') buyUpgrade(+t.dataset.n);
   else if (a === 'go') goBranch(+t.dataset.n);
   else if (a === 'newbr') buyBranch();
@@ -743,9 +739,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (sheetK
 document.addEventListener('contextmenu', e => { if (e.target.closest('button, canvas')) e.preventDefault(); });
 document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('button, canvas')) e.preventDefault(); });
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, wake, true);
-function paintSnd() { $('snd').setAttribute('aria-pressed', String(sndOn())); $('mus').setAttribute('aria-pressed', String(musOn())); }
-$('snd').onclick = () => { S.snd = !sndOn(); paintSnd(); SFX.ui(); save(); };
-$('mus').onclick = () => { setMusic(!musOn()); paintSnd(); save(); };
+$('openSet').onclick = () => { SFX.ui(); openSheet('set'); };
 $('openUp').onclick = () => { SFX.ui(); openSheet('up'); };
 $('openBr').onclick = () => { SFX.ui(); openSheet('br'); };
 elMission.onclick = claimMission;
@@ -758,6 +752,9 @@ function toast(msg) {
 const TAU = Math.PI * 2;
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
 function dot(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+const INK = '#1d2440';
+function box(c, x, y, w, h, r, fill, lw) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); c.lineWidth = lw || 2; c.strokeStyle = INK; c.stroke(); }
+function ball(c, x, y, r, fill, lw) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); c.lineWidth = lw || 2; c.strokeStyle = INK; c.stroke(); }
 function glyph(c, id, x, y, s) {
   c.save(); c.translate(x, y); c.scale(s, s);
   if (id === 'wash' || id === 'oil') {
@@ -780,45 +777,48 @@ function glyph(c, id, x, y, s) {
 function drawCar(c, car) {
   const [w, h] = CAR_TYPES[car.type], hw = w / 2, hh = h / 2, T = car.type;
   c.save(); c.translate(car.x, car.y); c.rotate(car.ang);
-  c.fillStyle = 'rgba(0,0,0,.22)'; rr(c, -hw + 1, -hh + 3, w + 2, h, 8);
-  c.fillStyle = '#16181d'; for (const [x, y] of [[-hw - 2, -hh + 7], [hw - 1, -hh + 7], [-hw - 2, hh - 17], [hw - 1, hh - 17]]) rr(c, x, y, 3, 10, 1);
-  c.fillStyle = car.color; rr(c, -hw, -hh, w, h, T === 'van' ? 5 : 8);
-  const glass = '#bfe3ff', lite = 'rgba(255,255,255,.18)', dark = 'rgba(0,0,0,.28)';
+  c.fillStyle = 'rgba(29,36,64,.22)'; rr(c, -hw + 2, -hh + 4, w + 2, h, 9);
+  for (const [x, y] of [[-hw - 3, -hh + 7], [hw - 2, -hh + 7], [-hw - 3, hh - 18], [hw - 2, hh - 18]]) box(c, x, y, 5, 11, 2, '#2a2f45', 1.5);
+  box(c, -hw, -hh, w, h, T === 'van' ? 6 : 9, car.color, 2.2);
+  c.fillStyle = 'rgba(255,255,255,.3)'; rr(c, -hw + 2.5, -hh + 4, 3, h - 8, 1.5);
+  const win = (x, y, ww, wh) => { box(c, x, y, ww, wh, 3, '#c9f0ff', 1.4); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(x + 2, y + 1.5, 3, wh - 3); };
+  const lite = 'rgba(255,255,255,.2)', dark = 'rgba(29,36,64,.3)';
   if (T === 'van') {
-    c.fillStyle = glass; rr(c, -hw + 3, -hh + 7, w - 6, 8, 3);
-    c.fillStyle = lite; rr(c, -hw + 3, -hh + 18, w - 6, h - 24, 3);
-    c.fillStyle = dark; c.fillRect(-hw + 3, 2, w - 6, 1.5); c.fillRect(-hw + 3, 14, w - 6, 1.5);
+    win(-hw + 3, -hh + 7, w - 6, 8);
+    c.fillStyle = lite; rr(c, -hw + 4, -hh + 18, w - 8, h - 24, 3);
+    c.fillStyle = dark; c.fillRect(-hw + 4, 2, w - 8, 1.5); c.fillRect(-hw + 4, 14, w - 8, 1.5);
   } else if (T === 'pickup') {
-    c.fillStyle = glass; rr(c, -hw + 3, -hh + 11, w - 6, 7, 3); rr(c, -hw + 4, -hh + 26, w - 8, 4, 2);
-    c.fillStyle = lite; rr(c, -hw + 3, -hh + 18, w - 6, 8, 2);
-    c.fillStyle = dark; rr(c, -hw + 3, 5, w - 6, hh - 9, 2); c.fillStyle = 'rgba(255,255,255,.12)'; rr(c, -hw + 5, 7, w - 10, hh - 13, 1);
+    win(-hw + 3, -hh + 11, w - 6, 7); win(-hw + 4, -hh + 25, w - 8, 5);
+    box(c, -hw + 3, 5, w - 6, hh - 9, 2, 'rgba(29,36,64,.35)', 1.4);
   } else if (T === 'sport') {
-    c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(-3.5, -hh + 1, 2.5, h - 2); c.fillRect(1, -hh + 1, 2.5, h - 2);
-    c.fillStyle = glass; rr(c, -hw + 4, -hh + 15, w - 8, 7, 3); rr(c, -hw + 5, hh - 17, w - 10, 4, 2);
+    c.fillStyle = '#fff'; c.fillRect(-3.5, -hh + 2, 2.5, h - 4); c.fillRect(1, -hh + 2, 2.5, h - 4);
+    win(-hw + 4, -hh + 15, w - 8, 7); win(-hw + 5, hh - 17, w - 10, 5);
     c.fillStyle = lite; rr(c, -hw + 4, -hh + 22, w - 8, 9, 2);
-    c.fillStyle = '#16181d'; rr(c, -hw + 1, hh - 6, w - 2, 3, 1);
+    box(c, -hw + 1, hh - 6, w - 2, 3.5, 1.5, '#2a2f45', 1);
   } else {
     c.fillStyle = lite; rr(c, -hw + 3, -hh + h * .3, w - 6, h * .34, 3);
-    c.fillStyle = glass; rr(c, -hw + 3, -hh + h * .24 - 1, w - 6, 8, 3); rr(c, -hw + 4, hh - h * .26, w - 8, 5, 2);
-    if (T === 'suv') { c.fillStyle = dark; c.fillRect(-hw + 4, -hh + h * .34, 1.5, h * .3); c.fillRect(hw - 5.5, -hh + h * .34, 1.5, h * .3); }
+    win(-hw + 3, -hh + h * .24 - 1, w - 6, 8); win(-hw + 4, hh - h * .26, w - 8, 5);
+    if (T === 'suv') { c.fillStyle = dark; c.fillRect(-hw + 4, -hh + h * .36, 1.8, h * .26); c.fillRect(hw - 5.8, -hh + h * .36, 1.8, h * .26); }
   }
-  c.fillStyle = '#fff3b0'; c.fillRect(-hw + 3, -hh, 5, 2); c.fillRect(hw - 8, -hh, 5, 2);
-  c.fillStyle = '#ff5a4d'; c.fillRect(-hw + 3, hh - 2, 5, 2); c.fillRect(hw - 8, hh - 2, 5, 2);
+  ball(c, -hw + 5.5, -hh + 2.5, 2.4, '#fff3b0', 1.2); ball(c, hw - 5.5, -hh + 2.5, 2.4, '#fff3b0', 1.2);
+  c.fillStyle = '#ff4d4d'; rr(c, -hw + 3, hh - 3, 5, 2.5, 1); rr(c, hw - 8, hh - 3, 5, 2.5, 1);
   c.restore();
 }
 function drawWorker(c, w) {
   const busy = w.st === 'work' || w.st === 'inst', bob = busy ? Math.sin(performance.now() / 70) * 1.5 : 0;
-  c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(w.x + 1, w.y + 3, 9, 6, 0, 0, TAU); c.fill();
+  c.fillStyle = 'rgba(29,36,64,.22)'; c.beginPath(); c.ellipse(w.x + 1, w.y + 5, 11, 7, 0, 0, TAU); c.fill();
   c.save(); c.translate(w.x, w.y + bob); c.rotate(w.face || 0);
-  c.fillStyle = '#2f5fb3'; rr(c, -9, -5, 18, 11, 5);
-  c.fillStyle = '#f0c9a0'; dot(c, -9, -2, 2.6); dot(c, 9, -2 - (busy ? 3 + bob : 0), 2.6);
-  if (busy) { c.strokeStyle = '#c9ced8'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(9, -5 - bob); c.lineTo(11, -12 - bob); c.stroke(); }
-  c.fillStyle = '#f2c230'; dot(c, 0, 0, 6); c.fillStyle = '#d9a514'; rr(c, -5, -9, 10, 5, 2);
+  if (busy) { c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 4.5; c.beginPath(); c.moveTo(10, -7 - bob); c.lineTo(13, -15 - bob); c.stroke(); c.strokeStyle = '#dfe4ee'; c.lineWidth = 2; c.stroke(); }
+  ball(c, -10.5, -3, 3.2, '#ffd3a8', 1.5); ball(c, 10.5, -3 - (busy ? 3 + bob : 0), 3.2, '#ffd3a8', 1.5);
+  box(c, -9.5, -6, 19, 13, 6, '#3f7be0', 2);
+  box(c, -6.5, -12, 13, 6, 3, '#ffb300', 1.6);
+  ball(c, 0, -1, 7.2, '#ffc928', 2);
+  c.fillStyle = 'rgba(255,255,255,.7)'; dot(c, -2.5, -3.5, 2);
   c.restore();
-  if (w.st === 'toCar' || w.st === 'inst') { c.fillStyle = '#fff'; rr(c, w.x - 9, w.y - 27, 18, 18, 5); glyph(c, ST[w.car.svc].id, w.x, w.y - 18, .8); }
+  if (w.st === 'toCar' || w.st === 'inst') { box(c, w.x - 10, w.y - 31, 20, 20, 6, '#fff', 2); glyph(c, ST[w.car.svc].id, w.x, w.y - 21, .85); }
 }
 function ring(c, x, y, r, f, col) {
-  c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+  c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke();
   c.strokeStyle = col; c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, f)); c.stroke();
 }
 /* Extra equipment that appears beside a station as it levels up (one item at levels 10, 25 and 50) */
@@ -853,108 +853,159 @@ function padExtras(c, id, x, y, tier, t, busy) {
     }
   }
 }
+/* What surrounds the garage: a different neighbourhood for every branch */
+function tree(c, x, y, r) {
+  c.fillStyle = 'rgba(29,36,64,.18)'; c.beginPath(); c.ellipse(x + 4, y + 6, r, r * .8, 0, 0, TAU); c.fill();
+  ball(c, x, y, r, '#3fae4a', 2.2); c.fillStyle = '#63cf5f'; dot(c, x - r * .3, y - r * .3, r * .45);
+}
+function roof(c, x, y, w, h, col, col2) {
+  c.fillStyle = 'rgba(29,36,64,.18)'; rr(c, x + 5, y + 7, w, h, 6);
+  box(c, x, y, w, h, 6, col, 2.5); c.fillStyle = col2; c.fillRect(x + 2, y + h / 2, w - 4, h / 2 - 2);
+  c.fillStyle = INK; c.fillRect(x + 2, y + h / 2 - 1, w - 4, 2);
+}
 function scenery(c, b, t) {
   const g = BR[b];
-  c.fillStyle = g.ground; c.fillRect(0, 0, W, H);
-  c.fillStyle = g.tuft; for (let k = 0; k < 14; k++) rr(c, (k * 97) % W, 200 + (k * 61) % 400, 14, 5, 2);
-  if (b === 0) { for (let x = 14; x < W; x += 46) { c.fillStyle = '#2f9e44'; dot(c, x, 5, 7); c.fillStyle = '#48b85c'; dot(c, x - 2, 3, 3); } }
-  else if (b === 1) { for (let x = 4; x < W; x += 40) { c.fillStyle = ['#8fa3b8', '#7d8fa6', '#a9b6c6'][(x / 40 | 0) % 3]; c.fillRect(x, 0, 34, 10); c.fillStyle = '#fff2a8'; for (let j = 0; j < 4; j++) c.fillRect(x + 4 + j * 7, 3, 4, 4); } }
-  else { for (let x = 6; x < W; x += 52) { ['#d9482b', '#2b7fd9', '#e0a81c'].forEach((col, j) => { c.fillStyle = col; c.fillRect(x + j * 15, 1, 13, 9); }); } }
+  c.fillStyle = g.tuft;
+  for (let k = 0; k < 46; k++) rr(c, -115 + (k * 97) % 590, -120 + (k * 61) % 850, 16, 6, 3);
+  if (b === 0) {
+    [[-104, '#ff7a59', '#e85f40'], [8, '#5aa9ff', '#3f8fe8'], [120, '#ffb347', '#ef9a2a'], [232, '#ff7a59', '#e85f40'], [344, '#8d7bf0', '#7462dd']].forEach(([x, a, d], k) => {
+      roof(c, x, -118, 92, 62, a, d); box(c, x + 66, -110, 12, 12, 2, '#fff1d6', 2);
+      c.fillStyle = '#e8dcc0'; c.fillRect(x + 38, -56, 16, 28);
+    });
+    c.fillStyle = '#4fb3ff'; c.beginPath(); c.ellipse(424, 420, 38, 54, 0, 0, TAU); c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.6)'; rr(c, 404 + Math.sin(t) * 4, 400, 18, 3, 1.5); rr(c, 424 - Math.sin(t * .8) * 5, 440, 14, 3, 1.5);
+    for (const [x, y, r] of [[-70, 120, 20], [-92, 250, 16], [-58, 400, 22], [-96, 540, 18], [430, 140, 18], [452, 290, 15], [446, 560, 20], [40, 668, 18], [190, 690, 16], [330, 664, 20], [-50, 690, 17], [420, 690, 16]]) tree(c, x, y, r);
+    for (const [x, y, col] of [[-30, 180, '#ff5a7a'], [-22, 330, '#ffd23f'], [396, 230, '#fff'], [390, 520, '#ff5a7a'], [110, 640, '#ffd23f'], [270, 630, '#fff']]) { c.fillStyle = col; for (let k = 0; k < 5; k++) dot(c, x + Math.cos(k * 1.26) * 4, y + Math.sin(k * 1.26) * 4, 2.2); c.fillStyle = '#ffb300'; dot(c, x, y, 1.8); }
+  } else if (b === 1) {
+    for (const [x, y, w, h, col] of [[-112, -118, 104, 66, '#9fb2c8'], [4, -118, 120, 66, '#8499b3'], [136, -118, 96, 66, '#b4c2d4'], [244, -118, 110, 66, '#8499b3'], [366, -118, 110, 66, '#9fb2c8'],
+      [-114, 100, 84, 150, '#b4c2d4'], [-114, 270, 84, 120, '#8499b3'], [-114, 410, 84, 180, '#9fb2c8'], [392, 100, 84, 130, '#8499b3'], [392, 250, 84, 170, '#b4c2d4'], [392, 440, 84, 150, '#9fb2c8'],
+      [-60, 630, 150, 92, '#8499b3'], [110, 630, 140, 92, '#b4c2d4'], [270, 630, 170, 92, '#9fb2c8']]) {
+      c.fillStyle = 'rgba(29,36,64,.18)'; rr(c, x + 6, y + 8, w, h, 4); box(c, x, y, w, h, 4, col, 2.5);
+      box(c, x + 8, y + 8, 18, 14, 2, '#dfe6ef', 1.6); box(c, x + w - 30, y + h - 26, 20, 16, 2, '#6c7c93', 1.6);
+      c.fillStyle = '#fff2a8'; for (let k = 0; k < 3; k++) rr(c, x + 34 + k * 12, y + 10, 7, 7, 1.5);
+    }
+    for (const [x, y] of [[-14, 150], [-14, 330], [-14, 500], [374, 180], [374, 360], [374, 540]]) { box(c, x - 9, y - 9, 18, 18, 4, '#c9a777', 2); ball(c, x, y, 6.5, '#3fae4a', 1.8); }
+  } else {
+    const cols = ['#e2572b', '#2b7fd9', '#e0a81c', '#3fae4a', '#8d7bf0'];
+    for (let k = 0; k < 10; k++) { const x = -110 + (k % 5) * 118, y = k < 5 ? -116 : 640;
+      for (let j = 0; j < 2; j++) { c.fillStyle = 'rgba(29,36,64,.18)'; rr(c, x + 5, y + j * 34 + 6, 100, 28, 3); box(c, x, y + j * 34, 100, 28, 3, cols[(k + j) % 5], 2.5); c.fillStyle = 'rgba(29,36,64,.22)'; for (let q = 1; q < 8; q++) c.fillRect(x + q * 12.5, y + j * 34 + 3, 2, 22); } }
+    for (const [x, y, r] of [[-70, 150, 30], [-70, 250, 30], [436, 170, 28], [436, 480, 34]]) { c.fillStyle = 'rgba(29,36,64,.18)'; dot(c, x + 5, y + 7, r); ball(c, x, y, r, '#c7ccd6', 2.5); ball(c, x, y, r * .55, '#aeb4c1', 2); c.fillStyle = INK; dot(c, x, y, 3); }
+    for (const [x, y] of [[-80, 380], [-52, 400], [-84, 430], [428, 310], [446, 340], [-70, 540], [430, 580]]) { box(c, x - 13, y - 13, 26, 26, 3, '#c9a777', 2); c.strokeStyle = '#8a6a3c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 10, y - 10); c.lineTo(x + 10, y + 10); c.moveTo(x + 10, y - 10); c.lineTo(x - 10, y + 10); c.stroke(); }
+    for (const x of [-96, 462]) { c.fillStyle = 'rgba(200,205,215,.55)'; for (let k = 0; k < 3; k++) dot(c, x + Math.sin(t + k) * 4, 80 - ((t * 9 + k * 12) % 36), 6 + k * 2); }
+  }
 }
+let traffic = [], trafT = 0;
 function draw(t, dt) {
-  const c = ctx, g = BR[S.cur];
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  const c = ctx, g = BR[S.cur], vw = cv.width / dpr, vh = cv.height / dpr;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = g.ground; c.fillRect(0, 0, vw, vh);
   c.translate(offX, offY); c.scale(scale, scale);
-  c.save(); c.beginPath(); c.roundRect(0, 0, W, H, 22); c.clip();
+  const x0 = -offX / scale - 10, x1 = (vw - offX) / scale + 10, FN = '"Fredoka", "Rubik", Arial, sans-serif';
+  c.lineJoin = 'round';
   scenery(c, S.cur, t);
-  // road and parking lot
-  c.fillStyle = '#4a4f57'; c.fillRect(0, 12, W, 52);
-  c.fillStyle = '#f2c230'; c.fillRect(0, 13, W, 2);
-  c.fillStyle = '#fff'; for (let x = 8; x < W; x += 36) c.fillRect(x, ROAD_Y - 14, 18, 2);
-  c.fillStyle = '#5d636d'; c.fillRect(0, 64, W, 128);
-  c.lineWidth = 2;
+  // the road runs past the garage: pavement, two lanes, cars passing by in the far lane
+  c.fillStyle = '#e4dcc8'; c.fillRect(x0, -30, x1 - x0, 100);
+  c.fillStyle = INK; c.fillRect(x0, -19, x1 - x0, 86);
+  c.fillStyle = '#5a6178'; c.fillRect(x0, -16, x1 - x0, 80);
+  c.fillStyle = '#fff'; for (let x = Math.floor(x0 / 44) * 44; x < x1; x += 44) rr(c, x, 21, 24, 4, 2);
+  if ((trafT -= dt) <= 0) { trafT = 1.4 + Math.random() * 3.2; traffic.push({ x: x0 - 50, y: 3, ang: Math.PI / 2, type: rnd(CAR_MIX), color: rnd(CAR_COLORS), v: 110 + Math.random() * 70 }); }
+  for (const k of traffic) { k.x += k.v * dt; drawCar(c, k); }
+  traffic = traffic.filter(k => k.x < x1 + 90);
+  // parking lot under the shed
+  c.fillStyle = INK; c.fillRect(-7, 62, 374, 136);
+  c.fillStyle = '#6d7489'; c.fillRect(-4, 62, 368, 132);
+  c.fillStyle = '#5a6178'; c.fillRect(-4, 60, 368, 6);
+  c.lineWidth = 3; c.lineCap = 'round';
   for (let k = 0; k < 6; k++) {
     const x = slotX(k), own = k < nSlots();
-    c.strokeStyle = own ? '#ffffff' : 'rgba(255,255,255,.28)'; c.setLineDash(own ? [] : [5, 5]);
-    c.beginPath(); c.moveTo(x - 24, 100); c.lineTo(x - 24, 172); c.lineTo(x + 24, 172); c.lineTo(x + 24, 100); c.stroke();
+    c.strokeStyle = own ? '#ffffff' : 'rgba(255,255,255,.3)'; c.setLineDash(own ? [] : [6, 7]);
+    c.beginPath(); c.moveTo(x - 24, 102); c.lineTo(x - 24, 174); c.lineTo(x + 24, 174); c.lineTo(x + 24, 102); c.stroke();
   }
   c.setLineDash([]);
   // workshop: walls on three sides, open towards the parking lot
-  c.fillStyle = g.wall; rr(c, 6, 196, 348, 398, [0, 0, 16, 16]);
-  c.fillStyle = g.floor; rr(c, 14, 196, 332, 382, [0, 0, 10, 10]);
-  c.fillStyle = 'rgba(0,0,0,.045)';
-  for (let x = 14; x < 346; x += 41.5) c.fillRect(x, 196, 1, 382);
-  for (let y = 196; y < 578; y += 42) c.fillRect(14, y, 332, 1);
-  c.fillStyle = '#f2c230'; for (let x = 14; x < 346; x += 24) c.fillRect(x, 194, 12, 4);
+  c.fillStyle = 'rgba(29,36,64,.2)'; rr(c, 4, 200, 362, 404, [0, 0, 20, 20]);
+  box(c, -4, 194, 368, 404, [0, 0, 20, 20], g.wall, 3);
+  box(c, 8, 194, 344, 390, [0, 0, 12, 12], g.floor, 2.5);
+  c.fillStyle = 'rgba(29,36,64,.05)';
+  for (let r = 0; r < 9; r++) for (let q = 0; q < 8; q++) if ((r + q) % 2) c.fillRect(10 + q * 42.5, 197 + r * 42.8, 42.5, 42.8);
+  for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? INK : '#ffc928'; c.fillRect(-4 + k * 23, 191, 23, 7); }
+  c.strokeStyle = INK; c.lineWidth = 2.5; c.strokeRect(-4, 191, 368, 7);
   // station pads
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr';
   PADS.forEach((p, i) => {
     const s = B.st[i], st = ST[i], x = p[0], y = p[1];
     if (!s.lv) {
-      c.strokeStyle = 'rgba(60,50,40,.45)'; c.lineWidth = 2; c.setLineDash([6, 5]);
+      c.fillStyle = 'rgba(29,36,64,.07)'; rr(c, x - 40, y - 33, 80, 66, 12);
+      c.strokeStyle = 'rgba(29,36,64,.55)'; c.lineWidth = 2.5; c.setLineDash([7, 6]);
       c.beginPath(); c.roundRect(x - 40, y - 33, 80, 66, 12); c.stroke(); c.setLineDash([]);
-      c.globalAlpha = .4; glyph(c, st.id, x, y - 8, 1.5); c.globalAlpha = 1;
-      c.fillStyle = 'rgba(60,50,40,.75)'; c.font = '700 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(cashStr(unlockCost(i)), x, y + 20);
+      c.globalAlpha = .45; glyph(c, st.id, x, y - 8, 1.5); c.globalAlpha = 1;
+      c.fillStyle = INK; c.font = '700 13px ' + FN; c.fillText(cashStr(unlockCost(i)), x, y + 21);
     } else {
       const tier = Math.min(3, miles(s.lv)), busy = workers.some(w => w.st === 'work' && w.car.svc === i);
       padExtras(c, st.id, x, y, tier, t, busy);
-      c.fillStyle = 'rgba(0,0,0,.14)'; rr(c, x - 40, y - 30, 84, 68, 12);
-      c.fillStyle = tier >= 3 ? '#e2b33a' : '#cfc7b8'; rr(c, x - 42, y - 35, 84, 68, 12);
-      c.fillStyle = st.hue; rr(c, x - 35 - (tier >= 3 ? -2 : 0), y - 28 + (tier >= 3 ? 2 : 0), 70 - (tier >= 3 ? 4 : 0), 54 - (tier >= 3 ? 4 : 0), 9);
-      c.fillStyle = 'rgba(255,255,255,.25)'; rr(c, x - 33, y - 26, 66, 9, [8, 8, 0, 0]);
-      c.fillStyle = '#fff'; rr(c, x - 17, y - 14, 34, 34, 9); glyph(c, st.id, x, y + 3 + (busy ? Math.sin(t * 14) : 0), 1.6);
-      for (let k = 0; k < B.up.sp[i]; k++) { c.fillStyle = '#fff'; rr(c, x + 21, y - 12 + k * 9, 8, 6, 2); }
-      for (let k = 0; k < B.up.pr[i]; k++) { c.fillStyle = '#ffe07a'; rr(c, x - 29, y - 12 + k * 9, 8, 6, 2); }
-      c.fillStyle = '#23262e'; rr(c, x - 44, y - 40, 30, 17, 6);
-      c.fillStyle = '#fff'; c.font = '700 11px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(String(s.lv), x - 29, y - 31);
+      c.fillStyle = 'rgba(29,36,64,.2)'; rr(c, x - 39, y - 29, 84, 68, 12);
+      box(c, x - 42, y - 35, 84, 68, 12, tier >= 3 ? '#ffc928' : '#d8cfbd', 2.5);
+      box(c, x - 34, y - 28, 68, 53, 9, st.hue, 2.2);
+      c.fillStyle = 'rgba(255,255,255,.35)'; rr(c, x - 31, y - 25, 62, 7, 4);
+      box(c, x - 17, y - 13, 34, 33, 9, '#fff', 2.2); glyph(c, st.id, x, y + 4 + (busy ? Math.sin(t * 14) : 0), 1.55);
+      for (let k = 0; k < B.up.sp[i]; k++) box(c, x + 20, y - 11 + k * 10, 9, 7, 2, '#fff', 1.4);
+      for (let k = 0; k < B.up.pr[i]; k++) box(c, x - 29, y - 11 + k * 10, 9, 7, 2, '#ffe07a', 1.4);
+      box(c, x - 47, y - 43, 32, 19, 7, INK, 0.01);
+      c.fillStyle = '#fff'; c.font = '700 12px ' + FN; c.fillText(String(s.lv), x - 31, y - 33);
     }
     const cost = s.lv ? lvCost(i) : unlockCost(i);
     if (S.money >= cost) {
-      const by = y - 38 + Math.sin(t * 5 + i) * 2;
-      c.fillStyle = '#c2204c'; rr(c, x + 24, by - 9, 20, 20, 6);
-      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x + 34, by - 5); c.lineTo(x + 40, by + 3); c.lineTo(x + 36, by + 3); c.lineTo(x + 36, by + 7); c.lineTo(x + 32, by + 7); c.lineTo(x + 32, by + 3); c.lineTo(x + 28, by + 3); c.closePath(); c.fill();
+      const by = y - 40 + Math.sin(t * 5 + i) * 2.5;
+      ball(c, x + 34, by, 12, '#6fe05a', 2.5);
+      c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 34, by - 7); c.lineTo(x + 41, by + 1); c.lineTo(x + 36.5, by + 1); c.lineTo(x + 36.5, by + 7); c.lineTo(x + 31.5, by + 7); c.lineTo(x + 31.5, by + 1); c.lineTo(x + 27, by + 1); c.closePath(); c.fill(); c.stroke();
     }
-    if (i === popI) { c.strokeStyle = '#c2204c'; c.lineWidth = 3; c.beginPath(); c.roundRect(x - 45, y - 38, 90, 74, 14); c.stroke(); }
+    if (i === popI) { c.strokeStyle = '#ff5a7a'; c.lineWidth = 4; c.setLineDash([10, 6]); c.lineDashOffset = -t * 20; c.beginPath(); c.roundRect(x - 47, y - 40, 94, 78, 15); c.stroke(); c.setLineDash([]); }
   });
-  // cars, request bubbles, tips, workers
+  // cars
   for (const car of cars) {
-    if (car.vip) { c.strokeStyle = `rgba(255,210,63,${.5 + .3 * Math.sin(t * 6)})`; c.lineWidth = 3; c.beginPath(); c.arc(car.x, car.y, 32, 0, TAU); c.stroke(); }
+    if (car.vip) { c.strokeStyle = `rgba(255,201,40,${.6 + .3 * Math.sin(t * 6)})`; c.lineWidth = 4; c.beginPath(); c.arc(car.x, car.y, 33, 0, TAU); c.stroke(); }
     drawCar(c, car);
   }
+  // the shed roof over the lot entrance: cars drive in underneath it
+  c.fillStyle = 'rgba(29,36,64,.2)'; c.fillRect(-4, 90, 368, 6);
+  for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#ffffff' : '#ff5a5a'; c.fillRect(-8 + k * 23.5, 64, 23.5, 26); }
+  c.strokeStyle = INK; c.lineWidth = 3; c.strokeRect(-8, 64, 376, 26);
+  c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-6, 66, 372, 5);
+  for (const x of [-8, 368]) ball(c, x, 77, 6, '#c7ccd6', 2.5);
+  // request bubbles, tips, workers
   for (const car of cars) if (car.st === 'wait') {
-    c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, car.x - 12, car.y - 11, 26, 26, 8);
-    c.fillStyle = '#fff'; rr(c, car.x - 13, car.y - 13, 26, 26, 8); glyph(c, ST[car.svc].id, car.x, car.y, 1.15);
-    if (car.vip) { c.fillStyle = '#b97800'; rr(c, car.x - 13, car.y - 30, 26, 14, 5); c.fillStyle = '#fff'; c.font = '700 10px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('×' + VIP_MULT, car.x, car.y - 23); }
+    const by = car.y - 40 + Math.sin(t * 4 + car.slot) * 1.5;
+    c.fillStyle = INK; c.beginPath(); c.moveTo(car.x - 6, by + 12); c.lineTo(car.x + 6, by + 12); c.lineTo(car.x, by + 21); c.closePath(); c.fill();
+    box(c, car.x - 14, by - 14, 28, 28, 9, '#fff', 2.2); glyph(c, ST[car.svc].id, car.x, by, 1.2);
+    if (car.vip) { box(c, car.x - 15, car.y - 8, 30, 17, 7, '#ffc928', 2); c.fillStyle = INK; c.font = '700 11px ' + FN; c.fillText('×' + VIP_MULT, car.x, car.y + 1); }
   }
   for (const tp of tips) {
     if (tp.life < 3 && Math.sin(t * 16) > 0) continue;
-    const y = tp.y + Math.sin(t * 5 + tp.x) * 2.5;
-    c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(tp.x, tp.y + 12, 9, 3, 0, 0, TAU); c.fill();
-    c.fillStyle = '#b97800'; dot(c, tp.x, y + 1.5, 11); c.fillStyle = '#ffd23f'; dot(c, tp.x, y, 11); c.fillStyle = '#fff3b0'; dot(c, tp.x - 3, y - 3, 3.5);
-    c.fillStyle = '#8a5a00'; c.font = '700 13px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('₪', tp.x, y + 1);
+    const y = tp.y + Math.sin(t * 5 + tp.x) * 3;
+    c.fillStyle = 'rgba(29,36,64,.25)'; c.beginPath(); c.ellipse(tp.x, tp.y + 14, 10, 3.5, 0, 0, TAU); c.fill();
+    ball(c, tp.x, y + 2, 12, '#c98a00', 2.2); ball(c, tp.x, y, 12, '#ffc928', 2.2); c.fillStyle = '#fff3b0'; dot(c, tp.x - 4, y - 4, 3.5);
+    c.fillStyle = INK; c.font = '700 14px ' + FN; c.fillText('₪', tp.x, y + 1);
   }
   for (const w of workers) {
     drawWorker(c, w);
-    if (w.st === 'work') ring(c, w.x, w.y - 20, 7, w.t / workTime(w.car.svc), '#1fa463');
-    else if (w.st === 'inst') ring(c, w.car.x, w.car.y, 17, w.t / .4, '#1fa463');
+    if (w.st === 'work') ring(c, w.x, w.y - 24, 8, w.t / workTime(w.car.svc), '#6fe05a');
+    else if (w.st === 'inst') ring(c, w.car.x, w.car.y - 40, 18, w.t / .4, '#6fe05a');
   }
   // confetti and coins
   for (const p of parts) {
     p.life -= dt; p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 9;
-    c.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); c.fillStyle = p.col;
-    c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillRect(-3, -2, 6, 4); c.restore();
+    c.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
+    c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = INK; c.fillRect(-4.2, -3.2, 8.4, 6.4); c.fillStyle = p.col; c.fillRect(-3, -2, 6, 4); c.restore();
   }
   parts = parts.filter(p => p.life > 0);
   // earnings
   for (const f of floats) {
     f.life -= dt * .8; c.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
     const y = f.y - (1 - f.life) * 30;
-    c.font = `700 ${f.big ? 17 : 14}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
-    c.lineWidth = 3; c.strokeStyle = '#fff'; c.lineJoin = 'round'; c.strokeText(f.txt, f.x, y);
-    c.fillStyle = f.big ? '#b97800' : '#0c8f4f'; c.fillText(f.txt, f.x, y);
+    c.font = `700 ${f.big ? 19 : 15}px ` + FN;
+    c.lineWidth = 4.5; c.strokeStyle = INK; c.strokeText(f.txt, f.x, y);
+    c.fillStyle = f.big ? '#ffc928' : '#8dff7a'; c.fillText(f.txt, f.x, y);
   }
   c.globalAlpha = 1; floats = floats.filter(f => f.life > 0);
-  c.restore();
 }
 
 /* ---------- Loop ---------- */
@@ -973,7 +1024,7 @@ function frame(now) {
 function start(data) {
   const restored = data && data.S && data.S.v === 3 && data.S;
   S = restored || load() || fresh();
-  resetWorlds(); paintSnd(); size(); refresh();
+  resetWorlds(); size(); refresh();
   if (!restored) { const gone = (Date.now() - S.t) / 1000; if (gone > 60) away(gone); }
   window.addEventListener('resize', size);
   if (window.ResizeObserver) new ResizeObserver(size).observe(elStage);

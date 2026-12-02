@@ -81,7 +81,21 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-.hud { flex: none; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hud { flex: none; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.hud-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mission {
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 44px; padding: 6px 12px; border-radius: 12px; text-align: start; width: 100%;
+  font-size: .875rem; font-weight: 600; line-height: 1.25;
+  background: var(--well); border: 1px solid var(--edge); box-shadow: var(--shine), var(--press);
+  transition: transform .25s var(--ease);
+}
+.mission i { position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; background: var(--accent); opacity: .22; transition: width .3s var(--ease); }
+.mission span { position: relative; }
+.mission .mcnt { flex: none; font-weight: 700; }
+.mission.ready { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); border-color: rgba(255, 255, 255, .3); color: var(--on-accent); }
+.mission.ready i { opacity: 0; }
+.mission.ready:active { transform: scale(.98); }
 .cash { display: flex; flex-direction: column; min-width: 0; }
 #money { font-weight: 700; font-size: 1.75rem; line-height: 1.1; }
 .sub { font-size: .8125rem; color: var(--muted); display: flex; gap: 4px 10px; flex-wrap: wrap; }
@@ -123,8 +137,10 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .btn.ghost { color: var(--muted); }
 
 .dock { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-.dock .btn { min-width: 132px; }
-.dock p { margin: 0; flex: 1; font-size: .8125rem; color: var(--muted); }
+.dock .btn { flex: 1; }
+.sub2 { font-size: .75rem; font-weight: 400; color: var(--muted); }
+#openBr.ready { border-color: var(--accent); }
+#openBr.ready .sub2 { color: var(--accent-text); font-weight: 600; }
 #openUp.ready::after { content: "יש שדרוג זמין"; font-size: .75rem; font-weight: 400; }
 
 .veil { position: fixed; inset: 0; z-index: 20; background: var(--veil); display: flex; align-items: flex-end; justify-content: center; padding: 0 max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
@@ -171,17 +187,20 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <div class="wash" aria-hidden="true"></div>
 <div id="app" dir="rtl" lang="he">
   <header class="hud glass strong">
-    <div class="cash">
-      <span id="money" class="n">₪0</span>
-      <div class="sub">
-        <span><span id="rate" class="n">₪0</span> לשנייה</span>
-        <span id="stars" hidden></span>
+    <div class="hud-top">
+      <div class="cash">
+        <span id="money" class="n">₪0</span>
+        <div class="sub">
+          <span><span id="rate" class="n">₪0</span> לשנייה</span>
+          <span id="stars" hidden></span>
+        </div>
+      </div>
+      <div class="tog">
+        <button class="chip" id="snd" aria-pressed="true">צלילים</button>
+        <button class="chip" id="mus" aria-pressed="true">מוזיקה</button>
       </div>
     </div>
-    <div class="tog">
-      <button class="chip" id="snd" aria-pressed="true">צלילים</button>
-      <button class="chip" id="mus" aria-pressed="true">מוזיקה</button>
-    </div>
+    <button id="mission" class="mission"><i></i><span class="mtxt"></span><span class="mcnt n"></span></button>
   </header>
 
   <main id="stage">
@@ -191,7 +210,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
   <footer class="dock glass strong">
     <button class="btn primary" id="openUp">שדרוגים למוסך</button>
-    <p>הקישו על עמדה כדי לשדרג אותה</p>
+    <button class="btn" id="openBr"><span>סניפים</span><span class="sub2" id="brName"></span></button>
   </footer>
 
   <div class="veil" id="veil" hidden><div class="sheet glass strong" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -206,43 +225,69 @@ document.documentElement.dir = 'rtl';
 
 /* ---------- Game data ---------- */
 const ST = [
-  { id: 'wash',   name: 'שטיפת רכב',          hue: '#3aa7ff', unlock: 0, price: 3,    time: 2,  up: 8,    gear: ['מכונת לחץ', 'מנהרת מברשות', 'מנהרה רובוטית'] },
-  { id: 'oil',    name: 'החלפת שמן',          hue: '#e9a52f', unlock: 300, price: 14,   time: 3,  up: 100,   gear: ['משאבת שמן', 'ליפט הידראולי', 'קו טיפול מהיר'] },
-  { id: 'tires',  name: 'פנצ׳רייה',           hue: '#7d8798', unlock: 5000, price: 90,  time: 4,  up: 1700, gear: ['מכונת צמיגים', 'אקדח פנאומטי', 'איזון ממוחשב'] },
-  { id: 'engine', name: 'מכונאות מנוע',       hue: '#e5533d', unlock: 70000, price: 600, time: 6,  up: 24000, gear: ['מנוף מנועים', 'מחשב אבחון', 'מעבדת מנועים'] },
-  { id: 'paint',  name: 'פחחות וצבע',         hue: '#a66bea', unlock: 800000, price: 4000, time: 8,  up: 280000, gear: ['תא צביעה', 'תנור ייבוש', 'רובוט צביעה'] },
-  { id: 'ev',     name: 'טעינה ודיאגנוסטיקה', hue: '#1fa463', unlock: 8e+06, price: 25000, time: 10, up: 2.8e+06,  gear: ['טעינה מהירה', 'סוללות אגירה', 'מרכז רכב חשמלי'] },
+  { id: 'wash',   name: 'שטיפת רכב',          hue: '#3aa7ff', unlock: 0,   price: 3,     time: 2,  up: 8,     gear: ['מכונת לחץ', 'מנהרת מברשות', 'מנהרה רובוטית'] },
+  { id: 'oil',    name: 'החלפת שמן',          hue: '#e9a52f', unlock: 300, price: 14,    time: 3,  up: 100,   gear: ['משאבת שמן', 'ליפט הידראולי', 'קו טיפול מהיר'] },
+  { id: 'tires',  name: 'פנצ׳רייה',           hue: '#7d8798', unlock: 5e3, price: 90,    time: 4,  up: 1700,  gear: ['מכונת צמיגים', 'אקדח פנאומטי', 'איזון ממוחשב'] },
+  { id: 'engine', name: 'מכונאות מנוע',       hue: '#e5533d', unlock: 7e4, price: 600,   time: 6,  up: 24e3,  gear: ['מנוף מנועים', 'מחשב אבחון', 'מעבדת מנועים'] },
+  { id: 'paint',  name: 'פחחות וצבע',         hue: '#a66bea', unlock: 8e5, price: 4e3,   time: 8,  up: 28e4,  gear: ['תא צביעה', 'תנור ייבוש', 'רובוט צביעה'] },
+  { id: 'ev',     name: 'טעינה ודיאגנוסטיקה', hue: '#1fa463', unlock: 8e6, price: 25e3,  time: 10, up: 28e5,  gear: ['טעינה מהירה', 'סוללות אגירה', 'מרכז רכב חשמלי'] },
+];
+const BR = [
+  { name: 'מוסך השכונה',        mult: 1,   cost: 0,      ground: '#5bb868', tuft: '#4fa85c', floor: '#ece6da', wall: '#b9b0a0' },
+  { name: 'מוסך מרכז העיר',     mult: 1e4, cost: 2.5e7,  ground: '#b9b4aa', tuft: '#a8a297', floor: '#e4e7eb', wall: '#8f98a6' },
+  { name: 'מוסך אזור התעשייה',  mult: 1e8, cost: 2.5e11, ground: '#cdb98f', tuft: '#bba67c', floor: '#e8e1d0', wall: '#8a7b63' },
 ];
 const PREMIUM = ['שירות פרימיום', 'חבילת יוקרה', 'מותג מוביל'];
 const PARK_COST = [150, 4e3, 1.5e5, 5e6], STAFF_COST = [250, 6e3, 2e5, 6e6, 2e8], WALK_COST = [2e4, 2e6, 2e8];
 const MILE = [10, 25, 50, 100, 150, 200, 300, 400, 500, 750, 1000];
 const R = 1.15, LV_GAIN = 0.25, STAR_UNIT = 1e6, STAR_BONUS = 0.05;
+const AWAY_CAP = 3600, AWAY_RATE = 0.25, TIP_MULT = 3, VIP_MULT = 5;
 const KEY = 'garage-empire-v2';
 const CAR_COLORS = ['#e94f4f', '#f2b134', '#4fb0e9', '#58c98b', '#f3f3f3', '#8d7bf0', '#ff8a5c', '#2f3a55', '#d95fa5'];
+const CAR_TYPES = { sedan: [26, 50], suv: [28, 52], van: [28, 56], sport: [26, 48], pickup: [28, 54], mini: [24, 40] };
+const CAR_MIX = ['sedan', 'sedan', 'suv', 'van', 'sport', 'pickup', 'mini'];
+const MISSIONS = [['lv', 0, 5], ['serve', 15], ['park', 1], ['lv', 0, 10], ['staff', 1], ['open', 1], ['serve', 40], ['lv', 1, 10], ['buy', 3], ['tips', 5],
+  ['lv', 0, 25], ['open', 2], ['staff', 2], ['serve', 120], ['lv', 2, 10], ['park', 2], ['lv', 1, 25], ['open', 3], ['tips', 15], ['lv', 3, 10], ['serve', 300],
+  ['lv', 0, 50], ['open', 4], ['staff', 3], ['lv', 4, 10], ['buy', 12], ['open', 5], ['lv', 5, 10], ['serve', 800], ['branch', 2], ['lv', 2, 50], ['serve', 1500], ['branch', 3]];
 
 /* World, in its own units; scaled to fit the stage */
 const W = 360, H = 600, ROAD_Y = 38, SLOT_Y = 138, HOME_Y = 226, CAR_V = 240;
 const slotX = k => 30 + 60 * k;
-const PADS = [[70, 330], [180, 330], [290, 330], [70, 470], [180, 470], [290, 470]];
+const PADS = [[70, 322], [180, 322], [290, 322], [70, 462], [180, 462], [290, 462]];
 
 /* ---------- State ---------- */
-let S;
-const fresh = (stars = 0, total = 0) => ({
-  v: 2, money: 0, run: 0, total, stars, st: ST.map((_, i) => ({ lv: i ? 0 : 1 })),
-  up: { park: 0, staff: 0, walk: 0, sp: ST.map(() => 0), pr: ST.map(() => 0) }, t: Date.now(),
-});
+let S, B, BM = 1, curB = -1, worlds = [];
+let cars = [], workers = [], floats = [], tips = [], spawnT = [], parts = [];
+const newBranch = () => ({ st: ST.map((_, i) => ({ lv: i ? 0 : 1 })), up: { park: 0, staff: 0, walk: 0, sp: ST.map(() => 0), pr: ST.map(() => 0) } });
+const newWorld = () => ({ cars: [], workers: [], floats: [], tips: [], spawnT: [0, .6, 1.2, 1.8, 2.4, 3] });
+const fresh = (stars = 0, total = 0) => ({ v: 3, money: 0, run: 0, total, stars, br: [newBranch()], cur: 0, served: 0, tipsN: 0, bought: 0, mi: 0, mbase: 0, rps: 0, t: Date.now() });
+function fixBranch(d) {
+  const b = newBranch(); d = d || {};
+  b.st = ST.map((_, i) => ({ lv: (d.st && d.st[i] && d.st[i].lv) | 0 }));
+  if (!b.st[0].lv) b.st[0].lv = 1;
+  for (const k of ['park', 'staff', 'walk']) b.up[k] = (d.up && d.up[k]) | 0;
+  for (const k of ['sp', 'pr']) b.up[k] = ST.map((_, i) => (d.up && d.up[k] && d.up[k][i]) | 0);
+  return b;
+}
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
-    if (!d || !Array.isArray(d.st)) return null;
-    const s = Object.assign(fresh(), d), f = fresh();
-    s.st = ST.map((_, i) => Object.assign({ lv: 0 }, d.st[i]));
-    s.up = Object.assign(f.up, d.up);
-    for (const k of ['sp', 'pr']) s.up[k] = ST.map((_, i) => (d.up && d.up[k] && d.up[k][i]) | 0);
+    if (!d || !(Array.isArray(d.st) || Array.isArray(d.br))) return null;
+    const s = Object.assign(fresh(), d);
+    s.br = (Array.isArray(d.br) && d.br.length ? d.br : [{ st: d.st, up: d.up }]).slice(0, BR.length).map(fixBranch);
+    delete s.st; delete s.up; s.v = 3;
+    s.cur = Math.min(s.cur | 0, s.br.length - 1);
     return s;
   } catch (e) { return null; }
 }
 function save() { S.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+/* point the working variables at one branch */
+function use(b) {
+  if (curB >= 0 && worlds[curB]) Object.assign(worlds[curB], { cars, workers, floats, tips, spawnT });
+  curB = b; B = S.br[b]; BM = BR[b].mult;
+  ({ cars, workers, floats, tips, spawnT } = worlds[b]);
+}
+function resetWorlds() { curB = -1; worlds = S.br.map(newWorld); parts = []; recent = []; use(S.cur); }
 
 /* ---------- Economy ---------- */
 const SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
@@ -255,14 +300,16 @@ function fmt(n) {
 const cashStr = n => '₪' + fmt(n);
 const miles = L => { let c = 0; for (const m of MILE) if (L >= m) c++; return c; };
 const gmult = () => 1 + STAR_BONUS * S.stars;
-const price = i => ST[i].price * (1 + LV_GAIN * (S.st[i].lv - 1)) * 2 ** miles(S.st[i].lv) * 3 ** S.up.pr[i] * gmult();
-const workTime = i => ST[i].time / 2 ** S.up.sp[i];
-const lvCost = i => ST[i].up * R ** (S.st[i].lv - 1);
-const nSlots = () => 2 + S.up.park, nStaff = () => 1 + S.up.staff;
-const walkV = () => 135 * 1.4 ** S.up.walk;
+const price = i => BM * ST[i].price * (1 + LV_GAIN * (B.st[i].lv - 1)) * 2 ** miles(B.st[i].lv) * 3 ** B.up.pr[i] * gmult();
+const workTime = i => ST[i].time / 2 ** B.up.sp[i];
+const lvCost = i => BM * ST[i].up * R ** (B.st[i].lv - 1);
+const unlockCost = i => BM * ST[i].unlock;
+const nSlots = () => 2 + B.up.park, nStaff = () => 1 + B.up.staff;
+const walkV = () => 135 * 1.4 ** B.up.walk;
 const starsFor = run => Math.floor(Math.sqrt(run / STAR_UNIT));
 let recent = [];
-function earn(a) { S.money += a; S.run += a; S.total += a; recent.push([performance.now(), a]); }
+function gain(a) { S.money += a; S.run += a; S.total += a; }
+function earn(a) { gain(a); recent.push([performance.now(), a]); }
 function rateNow() {
   const now = performance.now();
   while (recent.length && now - recent[0][0] > 10000) recent.shift();
@@ -270,16 +317,53 @@ function rateNow() {
   return s / 10;
 }
 function upgradeList() {
-  const L = [], u = S.up;
-  if (u.park < PARK_COST.length) L.push({ id: 'park', name: 'חנייה נוספת', fx: 'עוד רכב יכול להיכנס ולחכות לטיפול', cost: PARK_COST[u.park] });
-  if (u.staff < STAFF_COST.length) L.push({ id: 'staff', name: 'עובד נוסף', fx: 'עוד עובד שמטפל ברכבים', cost: STAFF_COST[u.staff] });
-  if (u.walk < WALK_COST.length) L.push({ id: 'walk', name: 'נעלי עבודה', fx: 'כל העובדים הולכים מהר יותר', cost: WALK_COST[u.walk] });
+  const L = [], u = B.up;
+  if (u.park < PARK_COST.length) L.push({ id: 'park', name: 'חנייה נוספת', fx: 'עוד רכב יכול להיכנס ולחכות לטיפול', cost: BM * PARK_COST[u.park] });
+  if (u.staff < STAFF_COST.length) L.push({ id: 'staff', name: 'עובד נוסף', fx: 'עוד עובד שמטפל ברכבים', cost: BM * STAFF_COST[u.staff] });
+  if (u.walk < WALK_COST.length) L.push({ id: 'walk', name: 'נעלי עבודה', fx: 'כל העובדים הולכים מהר יותר', cost: BM * WALK_COST[u.walk] });
   ST.forEach((s, i) => {
-    if (!S.st[i].lv) return;
-    if (u.sp[i] < 3) L.push({ id: 'sp', i, name: s.gear[u.sp[i]], fx: `${s.name}: הטיפול מהיר פי 2`, cost: s.up * 25 * 60 ** u.sp[i] });
-    if (u.pr[i] < 3) L.push({ id: 'pr', i, name: PREMIUM[u.pr[i]], fx: `${s.name}: רווח פי 3`, cost: s.up * 60 * 60 ** u.pr[i] });
+    if (!B.st[i].lv) return;
+    if (u.sp[i] < 3) L.push({ id: 'sp', i, name: s.gear[u.sp[i]], fx: `${s.name}: הטיפול מהיר פי 2`, cost: BM * s.up * 25 * 60 ** u.sp[i] });
+    if (u.pr[i] < 3) L.push({ id: 'pr', i, name: PREMIUM[u.pr[i]], fx: `${s.name}: רווח פי 3`, cost: BM * s.up * 60 * 60 ** u.pr[i] });
   });
   return L.sort((a, b) => a.cost - b.cost);
+}
+
+/* ---------- Missions ---------- */
+const mission = () => MISSIONS[S.mi] || ['serve', 500 * (S.mi - MISSIONS.length + 1)];
+const best = f => Math.max(...S.br.map(f));
+function missionProgress(m) {
+  switch (m[0]) {
+    case 'lv':     return [best(b => b.st[m[1]].lv), m[2]];
+    case 'open':   return [best(b => b.st[m[1]].lv ? 1 : 0), 1];
+    case 'serve':  return [S.served - S.mbase, m[1]];
+    case 'tips':   return [S.tipsN - S.mbase, m[1]];
+    case 'park':   return [best(b => b.up.park), m[1]];
+    case 'staff':  return [best(b => b.up.staff), m[1]];
+    case 'buy':    return [S.bought, m[1]];
+    default:       return [S.br.length, m[1]];
+  }
+}
+function missionText(m) {
+  switch (m[0]) {
+    case 'lv':     return `שדרגו את ${ST[m[1]].name} לרמה ${m[2]}`;
+    case 'open':   return `פתחו את עמדת ${ST[m[1]].name}`;
+    case 'serve':  return `טפלו ב-${m[1]} רכבים`;
+    case 'tips':   return `אספו ${m[1]} טיפים מהרצפה`;
+    case 'park':   return m[1] === 1 ? 'קנו חנייה נוספת' : `קנו ${m[1]} חניות נוספות`;
+    case 'staff':  return m[1] === 1 ? 'גייסו עובד נוסף' : `גייסו ${m[1]} עובדים נוספים`;
+    case 'buy':    return `קנו ${m[1]} שדרוגים למוסך`;
+    default:       return m[1] === 2 ? 'פתחו סניף שני' : 'פתחו סניף שלישי';
+  }
+}
+const missionReward = () => Math.max(25, 60 * S.rps);
+function startMission() { const m = mission(); S.mbase = m[0] === 'serve' ? S.served : m[0] === 'tips' ? S.tipsN : 0; }
+function claimMission() {
+  const [a, n] = missionProgress(mission());
+  if (a < n) return;
+  const r = missionReward();
+  gain(r); S.mi++; startMission();
+  confetti(W / 2, 120, 40); SFX.mile(); toast('משימה הושלמה! קיבלתם ' + cashStr(r)); refresh();
 }
 
 /* ---------- Sound and music (generated live, start after the first touch) ---------- */
@@ -305,6 +389,7 @@ function tone(f, d, type, vol, when, slide) {
 const seq = (notes, step, d, type, vol) => notes.forEach((f, k) => tone(f, d, type, vol, k * step));
 const SFX = {
   cash: () => { tone(1319, .09, 'sine', .04); tone(1760, .16, 'sine', .04, .07); },
+  tip:  () => seq([1047, 1319, 1568], .05, .12, 'sine', .06),
   up:   () => tone(440, .11, 'triangle', .06, 0, 880),
   mile: () => seq([659, 784, 988, 1319], .08, .18, 'triangle', .07),
   hire: () => seq([523, 784], .1, .16, 'sine', .07),
@@ -360,27 +445,30 @@ function setMusic(on) {
 }
 
 /* ---------- Simulation: cars park, workers fetch the service and bring it to the car ---------- */
-let cars = [], workers = [], spawnT = [], floats = [];
-function resetWorld() { cars = []; workers = []; floats = []; spawnT = [0, .6, 1.2, 1.8, 2.4, 3]; recent = []; }
 const homeX = k => W / 2 + (k - (nStaff() - 1) / 2) * 34;
+const rnd = a => a[Math.random() * a.length | 0];
 function pickService() {
-  const open = []; S.st.forEach((s, i) => { if (s.lv) open.push(i); });
-  return open[Math.random() * open.length | 0];
+  const open = []; B.st.forEach((s, i) => { if (s.lv) open.push(i); });
+  return rnd(open);
 }
 function moveTo(o, tx, ty, v, dt) {
   const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy), step = v * dt;
   if (d <= step || d < 1e-6) { o.x = tx; o.y = ty; return true; }
-  o.x += dx / d * step; o.y += dy / d * step; o.face = Math.atan2(dx, -dy); o.walk = (o.walk || 0) + dt * 10;
+  o.x += dx / d * step; o.y += dy / d * step; o.face = Math.atan2(dx, -dy);
   return false;
 }
 function turn(c, target, dt) { const d = target - c.ang; c.ang += Math.sign(d) * Math.min(Math.abs(d), dt * 6); }
-function tick(dt) {
-  // cars
+function confetti(x, y, n, cols) {
+  cols = cols || ['#ff5a7a', '#ffd23f', '#3aa7ff', '#58c98b', '#a66bea', '#ff8a5c'];
+  for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 130; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, col: rnd(cols), life: .8 + Math.random() * .7, r: Math.random() * 6 }); }
+}
+function tickBranch(dt, visible) {
   for (let k = 0; k < nSlots(); k++) {
     if (cars.some(c => c.slot === k && c.st !== 'out2')) continue;
     if ((spawnT[k] -= dt) <= 0) {
       spawnT[k] = .5 + Math.random();
-      cars.push({ slot: k, x: W + 40, y: ROAD_Y, ang: -Math.PI / 2, st: 'in1', svc: pickService(), color: CAR_COLORS[Math.random() * CAR_COLORS.length | 0], claimed: false });
+      const vip = Math.random() < .08;
+      cars.push({ slot: k, x: W + 40, y: ROAD_Y, ang: -Math.PI / 2, st: 'in1', svc: pickService(), vip, type: vip ? 'sport' : rnd(CAR_MIX), color: vip ? '#f2c230' : rnd(CAR_COLORS), claimed: false });
     }
   }
   for (const c of cars) {
@@ -391,7 +479,6 @@ function tick(dt) {
     else if (c.st === 'out2') { turn(c, -Math.PI / 2, dt); c.x -= CAR_V * dt; }
   }
   cars = cars.filter(c => c.x > -50);
-  // workers
   while (workers.length < nStaff()) workers.push({ x: homeX(workers.length), y: HOME_Y, st: 'idle', face: 0, t: 0 });
   const v = walkV();
   workers.forEach((w, k) => {
@@ -408,55 +495,89 @@ function tick(dt) {
       if (moveTo(w, w.car.x, SLOT_Y + 40, v, dt)) { w.st = 'inst'; w.t = 0; w.face = 0; }
     } else if (w.st === 'inst') {
       if ((w.t += dt) >= .4) {
-        const amt = price(w.car.svc);
-        earn(amt); floats.push({ x: w.car.x, y: SLOT_Y - 30, txt: '+' + cashStr(amt), life: 1 });
-        const now = performance.now(); if (now - lastCash > 320) { lastCash = now; SFX.cash(); }
-        w.car.st = 'out1'; w.car = null; w.st = 'idle';
+        const c = w.car, amt = price(c.svc) * (c.vip ? VIP_MULT : 1);
+        earn(amt); S.served++;
+        if (visible) {
+          floats.push({ x: c.x, y: SLOT_Y - 30, txt: '+' + cashStr(amt), life: 1, big: c.vip });
+          confetti(c.x, SLOT_Y, c.vip ? 14 : 4, ['#ffd23f', '#f2b01e', '#fff3b0']);
+          const now = performance.now(); if (now - lastCash > 320) { lastCash = now; SFX.cash(); }
+          if (tips.length < 3 && Math.random() < .25) tips.push({ x: Math.max(20, Math.min(W - 20, c.x + (Math.random() - .5) * 70)), y: 186 + Math.random() * 8, amt: price(c.svc) * TIP_MULT, life: 12 });
+        }
+        c.st = 'out1'; w.car = null; w.st = 'idle';
       }
     }
   });
+  for (const t of tips) t.life -= dt;
+  tips = tips.filter(t => t.life > 0);
+}
+function tick(dt) {
+  for (let b = 0; b < S.br.length; b++) { use(b); tickBranch(dt, b === S.cur); }
+  use(S.cur);
+}
+function away(sec) {
+  const amt = Math.min(sec, AWAY_CAP) * AWAY_RATE * (S.rps || 0);
+  if (amt < 1) return;
+  gain(amt);
+  if (sec >= 60) openSheet('away', { sec, amt }); else toast('העובדים הרוויחו ' + cashStr(amt) + ' בזמן שלא הייתם');
 }
 
 /* ---------- Actions ---------- */
 function upgradeStation(i) {
-  const s = S.st[i], c = lvCost(i);
+  const s = B.st[i], c = lvCost(i);
   if (!s.lv || S.money < c) return;
   const before = miles(s.lv);
   S.money -= c; s.lv++;
-  if (miles(s.lv) > before) SFX.mile(); else SFX.up();
+  if (miles(s.lv) > before) { SFX.mile(); confetti(PADS[i][0], PADS[i][1], 26); } else SFX.up();
   refresh();
 }
 function unlockStation(i) {
-  const c = ST[i].unlock;
-  if (S.st[i].lv || S.money < c) return;
-  S.money -= c; S.st[i].lv = 1; SFX.open(); toast('נפתחה עמדה חדשה: ' + ST[i].name); openPop(i);
+  const c = unlockCost(i);
+  if (B.st[i].lv || S.money < c) return;
+  S.money -= c; B.st[i].lv = 1; SFX.open(); confetti(PADS[i][0], PADS[i][1], 40);
+  toast('נפתחה עמדה חדשה: ' + ST[i].name); openPop(i);
 }
 function buyUpgrade(n) {
   const u = upgradeList()[n];
   if (!u || S.money < u.cost) return;
-  S.money -= u.cost;
-  if (u.id === 'sp' || u.id === 'pr') S.up[u.id][u.i]++; else S.up[u.id]++;
+  S.money -= u.cost; S.bought++;
+  if (u.id === 'sp' || u.id === 'pr') B.up[u.id][u.i]++; else B.up[u.id]++;
   (u.id === 'staff' ? SFX.hire : u.id === 'park' ? SFX.open : SFX.buy)();
   openSheet('up');
+}
+function goBranch(b) {
+  if (b >= S.br.length) return;
+  S.cur = b; use(b); closeSheet(); closePop(); SFX.ui(); refresh();
+}
+function buyBranch() {
+  const b = S.br.length;
+  if (b >= BR.length || S.money < BR[b].cost) return;
+  S.money -= BR[b].cost; S.br.push(newBranch()); worlds.push(newWorld());
+  S.cur = b; use(b); closeSheet(); closePop(); SFX.open(); confetti(W / 2, 300, 60);
+  toast('נפתח סניף חדש: ' + BR[b].name); refresh();
+}
+function collectTip(t) {
+  tips.splice(tips.indexOf(t), 1);
+  earn(t.amt); S.tipsN++;
+  floats.push({ x: t.x, y: t.y - 10, txt: '+' + cashStr(t.amt), life: 1, big: true });
+  confetti(t.x, t.y, 8, ['#ffd23f', '#f2b01e', '#fff3b0']); SFX.tip();
+}
+function restart(stars, total) {
+  const snd = S.snd, mus = S.mus;
+  S = fresh(stars, total); S.snd = snd; S.mus = mus;
+  resetWorlds(); closeSheet(); closePop(); save(); refresh();
 }
 function sell() {
   const g = starsFor(S.run);
   if (g < 1) return;
-  const snd = S.snd, mus = S.mus;
-  S = fresh(S.stars + g, S.total); S.snd = snd; S.mus = mus;
-  resetWorld(); closeSheet(); closePop(); save(); SFX.sell();
-  toast('המוסך נמכר. קיבלתם ' + fmt(g) + ' כוכבי מוניטין');
+  restart(S.stars + g, S.total); SFX.sell();
+  toast('הרשת נמכרה. קיבלתם ' + fmt(g) + ' כוכבי מוניטין');
 }
-function wipe() {
-  const snd = S.snd, mus = S.mus;
-  S = fresh(); S.snd = snd; S.mus = mus;
-  resetWorld(); closeSheet(); closePop(); save(); toast('המשחק אופס');
-}
+function wipe() { restart(0, 0); toast('המשחק אופס'); }
 
 /* ---------- DOM ---------- */
 const $ = id => document.getElementById(id);
 const elMoney = $('money'), elRate = $('rate'), elStars = $('stars'), elStage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
-const elPop = $('pop'), elVeil = $('veil'), elSheet = $('sheet'), elToast = $('toast');
+const elPop = $('pop'), elVeil = $('veil'), elSheet = $('sheet'), elToast = $('toast'), elMission = $('mission');
 let dpr = 1, scale = 1, offX = 0, offY = 0, popI = -1, sheetKind = null, toastT = 0;
 
 function size() {
@@ -476,7 +597,7 @@ function holdable(btn, fn) {
 function openPop(i) {
   popI = i;
   const s = ST[i];
-  if (S.st[i].lv) {
+  if (B.st[i].lv) {
     elPop.innerHTML = `<div class="pop-top"><h2>${s.name}</h2><span class="lv"></span></div>
       <p class="stats"><b class="n pr"></b> לרכב · <b class="n tm"></b> שנ׳</p>
       <div class="mile"><div class="bar"><i></i></div><span class="mt"></span></div>
@@ -491,38 +612,52 @@ function openPop(i) {
 }
 function closePop() { popI = -1; elPop.hidden = true; }
 function placePop() {
-  const p = PADS[popI], sx = offX + p[0] * scale, top = offY + (p[1] - 40) * scale, bot = offY + (p[1] + 40) * scale;
+  const p = PADS[popI], sx = offX + p[0] * scale, top = offY + (p[1] - 40) * scale, bot = offY + (p[1] + 64) * scale;
   const pw = elPop.offsetWidth, ph = elPop.offsetHeight, sw = elStage.clientWidth, sh = elStage.clientHeight;
   elPop.style.left = Math.max(4, Math.min(sw - pw - 4, sx - pw / 2)) + 'px';
   elPop.style.top = Math.max(4, top - ph - 6 >= 4 ? top - ph - 6 : Math.min(sh - ph - 4, bot + 6)) + 'px';
 }
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - offX) / scale, y = (e.clientY - r.top - offY) / scale;
+  const tip = tips.find(t => Math.hypot(t.x - x, t.y - y) < 24);
+  if (tip) return collectTip(tip);
   const i = PADS.findIndex(p => Math.abs(x - p[0]) < 48 && Math.abs(y - p[1]) < 42);
   if (i < 0 || i === popI) return closePop();
   SFX.ui(); openPop(i);
 });
 
 function refresh() {
-  elRate.textContent = cashStr(rateNow());
+  const rate = rateNow();
+  S.rps = S.rps ? S.rps * .97 + rate * .03 : rate;
+  elRate.textContent = cashStr(rate);
   elStars.hidden = !S.stars;
   if (S.stars) elStars.innerHTML = `★ ${fmt(S.stars)} מוניטין <span class="n">+${fmt(Math.round(S.stars * STAR_BONUS * 100))}%</span>`;
+  // mission
+  const m = mission(), [a, n] = missionProgress(m), done = a >= n;
+  elMission.classList.toggle('ready', done);
+  elMission.querySelector('.mtxt').textContent = done ? 'הושלמה! הקישו לפרס' : missionText(m);
+  elMission.querySelector('.mcnt').textContent = done ? cashStr(missionReward()) : `${fmt(Math.min(a, n))}/${fmt(n)}`;
+  elMission.querySelector('i').style.width = Math.min(100, a / n * 100) + '%';
+  // station card
   if (popI >= 0) {
-    const i = popI, s = S.st[i], q = c => elPop.querySelector(c), btn = q('button');
+    const i = popI, s = B.st[i], q = c => elPop.querySelector(c), btn = q('button');
     if (s.lv && q('.lv')) {
-      const m = miles(s.lv), next = MILE[m], prev = m ? MILE[m - 1] : 1, c = lvCost(i);
+      const ms = miles(s.lv), next = MILE[ms], prev = ms ? MILE[ms - 1] : 1, c = lvCost(i);
       q('.lv').textContent = 'רמה ' + s.lv;
       q('.pr').textContent = cashStr(price(i)); q('.tm').textContent = workTime(i).toFixed(1);
       q('.mt').textContent = next ? `ברמה ${next} הרווח מוכפל` : 'כל אבני הדרך הושגו';
       q('.bar i').style.width = (next ? (s.lv - prev) / (next - prev) * 100 : 100) + '%';
       q('.cost').textContent = cashStr(c); btn.disabled = S.money < c;
-    } else if (!s.lv) { q('.cost').textContent = cashStr(ST[i].unlock); btn.disabled = S.money < ST[i].unlock; }
+    } else if (!s.lv) { q('.cost').textContent = cashStr(unlockCost(i)); btn.disabled = S.money < unlockCost(i); }
   }
   $('openUp').classList.toggle('ready', upgradeList().some(u => S.money >= u.cost));
+  const canBr = S.br.length < BR.length && S.money >= BR[S.br.length].cost;
+  $('brName').textContent = canBr ? 'אפשר לפתוח סניף חדש' : BR[S.cur].name;
+  $('openBr').classList.toggle('ready', canBr);
   if (sheetKind) elSheet.querySelectorAll('[data-cost]').forEach(x => { x.disabled = S.money < +x.dataset.cost; });
 }
 
-/* Pictures for the upgrade list: what you are buying, in its real colours */
+/* Pictures for the lists: what you are buying, in its real colours */
 const GLYPH_SVG = {
   wash:   '<path d="M0-8C7 0 6 8 0 8C-6 8-7 0 0-8Z" fill="#2f9bff"/><circle cx="-2" cy="3" r="1.6" fill="#fff" opacity=".7"/>',
   oil:    '<path d="M0-8C7 0 6 8 0 8C-6 8-7 0 0-8Z" fill="#d98a14"/><circle cx="-2" cy="3" r="1.6" fill="#fff" opacity=".7"/>',
@@ -536,6 +671,9 @@ const ICON_SVG = {
   staff: '<path d="M5 30c0-7 4.5-11 11-11s11 4 11 11z" fill="#2f5fb3"/><circle cx="16" cy="12" r="6" fill="#f0c9a0"/><path d="M9.5 10.5a6.5 6.5 0 0 1 13 0z" fill="#f2c230"/><rect x="8" y="9.6" width="16" height="2.2" rx="1.1" fill="#d9a514"/>',
   walk:  '<path d="M9 4h9v12l8 4c2 1 3 2.6 3 4.5V26H9z" fill="#8a5a33"/><rect x="9" y="4" width="9" height="3" fill="#6e4525"/><rect x="8" y="25.5" width="22" height="3.5" rx="1.5" fill="#33261a"/><path d="M12 11h4M12 15h4" stroke="#e9d6b8" stroke-width="1.4" stroke-linecap="round"/>',
   star:  '<path d="M16 3l3.9 8 8.8 1.2-6.4 6.2 1.6 8.8L16 23l-7.9 4.2 1.6-8.8L3.3 12.2 12.1 11z" fill="#f2b01e"/>',
+  br0:   '<rect x="2" y="24" width="28" height="6" fill="#5bb868"/><rect x="6" y="13" width="20" height="13" fill="#ece6da"/><path d="M4 14L16 5l12 9z" fill="#c2543c"/><rect x="10" y="17" width="12" height="9" rx="1" fill="#596170"/>',
+  br1:   '<rect x="4" y="6" width="10" height="24" fill="#8fa3b8"/><rect x="16" y="12" width="12" height="18" fill="#7d8fa6"/><g fill="#fff2a8"><rect x="6" y="9" width="2.5" height="3"/><rect x="10" y="9" width="2.5" height="3"/><rect x="6" y="15" width="2.5" height="3"/><rect x="10" y="21" width="2.5" height="3"/><rect x="19" y="15" width="2.5" height="3"/><rect x="23" y="21" width="2.5" height="3"/></g>',
+  br2:   '<rect x="5" y="4" width="5" height="14" fill="#8a4630"/><path d="M3 30V18l8 4v-4l8 4v-4l10 5v7z" fill="#a8553a"/><rect x="7" y="24" width="4" height="4" fill="#fff2a8"/><rect x="15" y="24" width="4" height="4" fill="#fff2a8"/><circle cx="9" cy="3" r="2.5" fill="#9aa3b2"/>',
 };
 function icon(u) {
   const st = u.i != null ? ST[u.i].id : null;
@@ -544,33 +682,46 @@ function icon(u) {
   return `<span class="ico" aria-hidden="true"><svg viewBox="0 0 32 32" width="36" height="36">${art}</svg>${badge}</span>`;
 }
 
-function openSheet(kind) {
+function openSheet(kind, d) {
   sheetKind = kind; closePop();
   let h = '';
   if (kind === 'up') {
-    const L = upgradeList(), g = starsFor(S.run);
+    const L = upgradeList();
     h = `<h2>שדרוגים למוסך</h2>` + (L.length ? L.map((u, n) =>
       `<div class="row">${icon(u)}<div><strong>${u.name}</strong><span class="fx">${u.fx}</span></div>
         <button class="btn primary" data-act="buy" data-n="${n}" data-cost="${u.cost}"><span>קנייה</span><span class="n">${cashStr(u.cost)}</span></button></div>`).join('')
-      : `<p>כל השדרוגים נקנו. עמדות חדשות יוסיפו שדרוגים נוספים.</p>`) +
-      `<div class="row">${icon({ id: 'star' })}<div><strong>מכירת המוסך</strong><span class="fx">מתחילים מחדש עם ${fmt(g)} כוכבי מוניטין נוספים</span></div>
+      : `<p>כל השדרוגים של הסניף הזה נקנו. עמדות חדשות יוסיפו שדרוגים נוספים.</p>`);
+  } else if (kind === 'br') {
+    const g = starsFor(S.run);
+    h = `<h2>סניפים</h2>` + BR.map((b, k) => {
+      const own = k < S.br.length, next = k === S.br.length;
+      const fx = own ? `${S.br[k].st.filter(s => s.lv).length} מתוך ${ST.length} עמדות פתוחות` : `מוסך חדש עם שש עמדות. הלקוחות משלמים פי <span class="n">${fmt(b.mult / BR[k - 1].mult)}</span>`;
+      const btn = own ? (k === S.cur ? `<button class="btn" disabled><span>אתם כאן</span></button>` : `<button class="btn primary" data-act="go" data-n="${k}"><span>מעבר</span></button>`)
+        : next ? `<button class="btn primary" data-act="newbr" data-cost="${b.cost}"><span>פתיחה</span><span class="n">${cashStr(b.cost)}</span></button>`
+        : `<button class="btn" disabled><span>נעול</span></button>`;
+      return `<div class="row">${icon({ id: 'br' + k })}<div><strong>${b.name}</strong><span class="fx">${fx}</span></div>${btn}</div>`;
+    }).join('') + `<p>כל הסניפים ממשיכים לעבוד במקביל, גם כשאתם מסתכלים על סניף אחר.</p>
+      <div class="row">${icon({ id: 'star' })}<div><strong>מכירת הרשת</strong><span class="fx">מתחילים מחדש עם ${fmt(g)} כוכבי מוניטין נוספים</span></div>
         <button class="btn" data-act="sell-ask"><span>פרטים</span></button></div>`;
   } else if (kind === 'sell' || kind === 'sell2') {
     const g = starsFor(S.run), need = (g + 1) ** 2 * STAR_UNIT - S.run;
-    h = `<h2>מכירת המוסך</h2>
-      <p>מוכרים את המוסך על כל העמדות, העובדים והשדרוגים ומתחילים מחדש. בתמורה מקבלים כוכבי מוניטין, וכל כוכב מוסיף <b>5%</b> לכל ההכנסות לתמיד.</p>
+    h = `<h2>מכירת הרשת</h2>
+      <p>מוכרים את כל הסניפים על העמדות, העובדים והשדרוגים ומתחילים מחדש. בתמורה מקבלים כוכבי מוניטין, וכל כוכב מוסיף <b>5%</b> לכל ההכנסות לתמיד.</p>
       <div class="row"><div><strong>כוכבים עכשיו</strong><span class="fx">בונוס הכנסות <span class="n">+${fmt(Math.round(S.stars * STAR_BONUS * 100))}%</span></span></div><span class="big n">${fmt(S.stars)}</span></div>
       <div class="row"><div><strong>תקבלו במכירה</strong><span class="fx">עוד <span class="n">${cashStr(need)}</span> רווח לכוכב הבא</span></div><span class="big n">+${fmt(g)}</span></div>`;
-    if (kind === 'sell') h += `<button class="btn primary" data-act="sell-ask2" ${g ? '' : 'disabled'}>${g ? 'מכירת המוסך' : 'צריך להרוויח עוד כדי למכור'}</button>
+    if (kind === 'sell') h += `<button class="btn primary" data-act="sell-ask2" ${g ? '' : 'disabled'}>${g ? 'מכירת הרשת' : 'צריך להרוויח עוד כדי למכור'}</button>
       <button class="btn ghost" data-act="wipe-ask">מחיקת כל ההתקדמות</button>`;
     else h += `<p><b>בטוחים? אי אפשר לבטל את המכירה.</b></p><button class="btn primary" data-act="sell">כן, למכור ולהתחיל מחדש</button>`;
   } else if (kind === 'wipe') {
-    h = `<h2>מחיקת כל ההתקדמות</h2><p>הכסף, העמדות וגם כוכבי המוניטין יימחקו. <b>אי אפשר לשחזר.</b></p>
+    h = `<h2>מחיקת כל ההתקדמות</h2><p>הכסף, הסניפים וגם כוכבי המוניטין יימחקו. <b>אי אפשר לשחזר.</b></p>
       <button class="btn primary" data-act="wipe">כן, למחוק הכול</button>`;
+  } else if (kind === 'away') {
+    const mins = Math.floor(d.sec / 60), tm = mins >= 60 ? `${Math.floor(mins / 60)} שעות ו-${mins % 60} דקות` : `${mins} דקות`;
+    h = `<h2>ברוכים השבים</h2><p>לא הייתם כאן ${tm}. העובדים המשיכו בקצב איטי, רבע מהרגיל, ולכל היותר שעה אחת.</p><span class="big n">+${cashStr(d.amt)}</span>
+      <button class="btn primary" data-act="close">ממשיכים</button>`;
   }
-  elSheet.innerHTML = `<button class="x" data-act="close" aria-label="סגירה"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>`;
   const cut = h.indexOf('</h2>') + 5;
-  elSheet.innerHTML = `<div class="sheet-head">${h.slice(0, cut)}${elSheet.innerHTML}</div><div class="sheet-body">${h.slice(cut)}</div>`;
+  elSheet.innerHTML = `<div class="sheet-head">${h.slice(0, cut)}<button class="x" data-act="close" aria-label="סגירה"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div><div class="sheet-body">${h.slice(cut)}</div>`;
   elVeil.hidden = false; refresh();
 }
 function closeSheet() { sheetKind = null; elVeil.hidden = true; }
@@ -580,6 +731,8 @@ elVeil.addEventListener('click', e => {
   const a = t.dataset.act;
   if (a === 'close') closeSheet();
   else if (a === 'buy') buyUpgrade(+t.dataset.n);
+  else if (a === 'go') goBranch(+t.dataset.n);
+  else if (a === 'newbr') buyBranch();
   else if (a === 'sell-ask') openSheet('sell');
   else if (a === 'sell-ask2') openSheet('sell2');
   else if (a === 'sell') sell();
@@ -594,6 +747,8 @@ function paintSnd() { $('snd').setAttribute('aria-pressed', String(sndOn())); $(
 $('snd').onclick = () => { S.snd = !sndOn(); paintSnd(); SFX.ui(); save(); };
 $('mus').onclick = () => { setMusic(!musOn()); paintSnd(); save(); };
 $('openUp').onclick = () => { SFX.ui(); openSheet('up'); };
+$('openBr').onclick = () => { SFX.ui(); openSheet('br'); };
+elMission.onclick = claimMission;
 function toast(msg) {
   elToast.textContent = msg; elToast.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { elToast.hidden = true; }, 3200);
@@ -623,22 +778,41 @@ function glyph(c, id, x, y, s) {
   c.restore();
 }
 function drawCar(c, car) {
+  const [w, h] = CAR_TYPES[car.type], hw = w / 2, hh = h / 2, T = car.type;
   c.save(); c.translate(car.x, car.y); c.rotate(car.ang);
-  c.fillStyle = 'rgba(0,0,0,.22)'; rr(c, -12, -22, 28, 50, 8);
-  c.fillStyle = '#16181d'; for (const [x, y] of [[-15, -18], [12, -18], [-15, 9], [12, 9]]) rr(c, x, y, 3, 10, 1);
-  c.fillStyle = car.color; rr(c, -13, -25, 26, 50, 8);
-  c.fillStyle = 'rgba(255,255,255,.16)'; rr(c, -10, -4, 20, 15, 3);
-  c.fillStyle = '#bfe3ff'; rr(c, -10, -13, 20, 8, 3); rr(c, -9, 12, 18, 5, 2);
-  c.fillStyle = '#fff3b0'; c.fillRect(-10, -25, 5, 2); c.fillRect(5, -25, 5, 2);
-  c.fillStyle = '#ff5a4d'; c.fillRect(-10, 23, 5, 2); c.fillRect(5, 23, 5, 2);
+  c.fillStyle = 'rgba(0,0,0,.22)'; rr(c, -hw + 1, -hh + 3, w + 2, h, 8);
+  c.fillStyle = '#16181d'; for (const [x, y] of [[-hw - 2, -hh + 7], [hw - 1, -hh + 7], [-hw - 2, hh - 17], [hw - 1, hh - 17]]) rr(c, x, y, 3, 10, 1);
+  c.fillStyle = car.color; rr(c, -hw, -hh, w, h, T === 'van' ? 5 : 8);
+  const glass = '#bfe3ff', lite = 'rgba(255,255,255,.18)', dark = 'rgba(0,0,0,.28)';
+  if (T === 'van') {
+    c.fillStyle = glass; rr(c, -hw + 3, -hh + 7, w - 6, 8, 3);
+    c.fillStyle = lite; rr(c, -hw + 3, -hh + 18, w - 6, h - 24, 3);
+    c.fillStyle = dark; c.fillRect(-hw + 3, 2, w - 6, 1.5); c.fillRect(-hw + 3, 14, w - 6, 1.5);
+  } else if (T === 'pickup') {
+    c.fillStyle = glass; rr(c, -hw + 3, -hh + 11, w - 6, 7, 3); rr(c, -hw + 4, -hh + 26, w - 8, 4, 2);
+    c.fillStyle = lite; rr(c, -hw + 3, -hh + 18, w - 6, 8, 2);
+    c.fillStyle = dark; rr(c, -hw + 3, 5, w - 6, hh - 9, 2); c.fillStyle = 'rgba(255,255,255,.12)'; rr(c, -hw + 5, 7, w - 10, hh - 13, 1);
+  } else if (T === 'sport') {
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(-3.5, -hh + 1, 2.5, h - 2); c.fillRect(1, -hh + 1, 2.5, h - 2);
+    c.fillStyle = glass; rr(c, -hw + 4, -hh + 15, w - 8, 7, 3); rr(c, -hw + 5, hh - 17, w - 10, 4, 2);
+    c.fillStyle = lite; rr(c, -hw + 4, -hh + 22, w - 8, 9, 2);
+    c.fillStyle = '#16181d'; rr(c, -hw + 1, hh - 6, w - 2, 3, 1);
+  } else {
+    c.fillStyle = lite; rr(c, -hw + 3, -hh + h * .3, w - 6, h * .34, 3);
+    c.fillStyle = glass; rr(c, -hw + 3, -hh + h * .24 - 1, w - 6, 8, 3); rr(c, -hw + 4, hh - h * .26, w - 8, 5, 2);
+    if (T === 'suv') { c.fillStyle = dark; c.fillRect(-hw + 4, -hh + h * .34, 1.5, h * .3); c.fillRect(hw - 5.5, -hh + h * .34, 1.5, h * .3); }
+  }
+  c.fillStyle = '#fff3b0'; c.fillRect(-hw + 3, -hh, 5, 2); c.fillRect(hw - 8, -hh, 5, 2);
+  c.fillStyle = '#ff5a4d'; c.fillRect(-hw + 3, hh - 2, 5, 2); c.fillRect(hw - 8, hh - 2, 5, 2);
   c.restore();
 }
 function drawWorker(c, w) {
-  const bob = w.st === 'work' || w.st === 'inst' ? Math.sin(performance.now() / 70) * 1.5 : 0;
+  const busy = w.st === 'work' || w.st === 'inst', bob = busy ? Math.sin(performance.now() / 70) * 1.5 : 0;
   c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(w.x + 1, w.y + 3, 9, 6, 0, 0, TAU); c.fill();
   c.save(); c.translate(w.x, w.y + bob); c.rotate(w.face || 0);
   c.fillStyle = '#2f5fb3'; rr(c, -9, -5, 18, 11, 5);
-  c.fillStyle = '#f0c9a0'; dot(c, -9, -2, 2.6); dot(c, 9, -2, 2.6);
+  c.fillStyle = '#f0c9a0'; dot(c, -9, -2, 2.6); dot(c, 9, -2 - (busy ? 3 + bob : 0), 2.6);
+  if (busy) { c.strokeStyle = '#c9ced8'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(9, -5 - bob); c.lineTo(11, -12 - bob); c.stroke(); }
   c.fillStyle = '#f2c230'; dot(c, 0, 0, 6); c.fillStyle = '#d9a514'; rr(c, -5, -9, 10, 5, 2);
   c.restore();
   if (w.st === 'toCar' || w.st === 'inst') { c.fillStyle = '#fff'; rr(c, w.x - 9, w.y - 27, 18, 18, 5); glyph(c, ST[w.car.svc].id, w.x, w.y - 18, .8); }
@@ -647,14 +821,53 @@ function ring(c, x, y, r, f, col) {
   c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
   c.strokeStyle = col; c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, f)); c.stroke();
 }
+/* Extra equipment that appears beside a station as it levels up (one item at levels 10, 25 and 50) */
+function padExtras(c, id, x, y, tier, t, busy) {
+  const ey = y + 50, spin = busy ? t * 7 : 0;
+  const spokes = (cx, cy, r, n, col) => { c.strokeStyle = col; c.lineWidth = 2; for (let k = 0; k < n; k++) { const a = spin + k * TAU / n; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); c.stroke(); } };
+  for (let k = 0; k < tier; k++) {
+    const mx = x - 26 + k * 26;
+    c.fillStyle = 'rgba(0,0,0,.13)'; rr(c, mx - 9, ey - 7, 21, 20, 5);
+    if (id === 'wash') {
+      if (k === 0) { c.fillStyle = '#2a6fb5'; rr(c, mx - 10, ey - 9, 20, 18, 4); c.fillStyle = '#ffd23f'; dot(c, mx, ey, 4); }
+      else if (k === 1) { for (const dx of [-6, 5]) { c.fillStyle = '#ff7a59'; rr(c, mx + dx - 4, ey - 10, 8, 20, 4); c.fillStyle = '#ffd0c2'; for (let j = 0; j < 4; j++) c.fillRect(mx + dx - 4, ey - 9 + ((j * 5 + spin * 3) % 18), 8, 1.5); } }
+      else { c.fillStyle = '#7fd0ff'; dot(c, mx, ey, 10); c.fillStyle = '#cdeeff'; dot(c, mx - 3, ey - 3, 4); }
+    } else if (id === 'oil') {
+      if (k < 2) { c.fillStyle = '#1f5560'; dot(c, mx, ey, 10); c.fillStyle = '#2c7684'; dot(c, mx, ey, 7); c.fillStyle = k ? '#1b1e25' : '#d98a14'; dot(c, mx, ey, 3); }
+      else { c.fillStyle = '#59627a'; rr(c, mx - 10, ey - 9, 20, 18, 3); c.fillStyle = '#d98a14'; for (let j = 0; j < 3; j++) rr(c, mx - 8 + j * 6, ey - 6 + (busy ? Math.sin(t * 6 + j) * 2 : 0), 4, 12, 1); }
+    } else if (id === 'tires') {
+      if (k < 2) { for (let j = 0; j <= k; j++) { c.strokeStyle = '#1b1e25'; c.lineWidth = 5; c.beginPath(); c.arc(mx + j * 3 - 1, ey - j * 3, 6.5, 0, TAU); c.stroke(); c.fillStyle = '#9aa3b2'; dot(c, mx + j * 3 - 1, ey - j * 3, 2.5); } }
+      else { c.fillStyle = '#b3402f'; rr(c, mx - 10, ey - 9, 20, 18, 4); c.fillStyle = '#1b1e25'; dot(c, mx, ey, 7); spokes(mx, ey, 6, 3, '#c9ced8'); }
+    } else if (id === 'engine') {
+      if (k === 0) { c.fillStyle = '#b3402f'; rr(c, mx - 10, ey - 9, 20, 18, 3); c.fillStyle = '#7a2a1e'; for (let j = 0; j < 3; j++) c.fillRect(mx - 8, ey - 5 + j * 5, 16, 1.5); }
+      else if (k === 1) { c.fillStyle = '#f2c230'; rr(c, mx - 10, ey - 3, 20, 6, 2); rr(c, mx - 3, ey - 10, 6, 20, 2); c.fillStyle = '#1b1e25'; dot(c, mx, ey, 3); }
+      else { c.fillStyle = '#12151b'; rr(c, mx - 10, ey - 9, 20, 18, 3); c.strokeStyle = '#62e3a4'; c.lineWidth = 1.5; c.beginPath(); for (let j = 0; j <= 16; j++) c.lineTo(mx - 8 + j, ey + Math.sin(j * .9 + spin) * 4); c.stroke(); }
+    } else if (id === 'paint') {
+      if (k === 0) { ['#e94f4f', '#4fb0e9', '#f2b134'].forEach((col, j) => { c.fillStyle = '#d6dbe6'; dot(c, mx - 6 + j * 6, ey + (j % 2 ? -3 : 3), 4.5); c.fillStyle = col; dot(c, mx - 6 + j * 6, ey + (j % 2 ? -3 : 3), 3); }); }
+      else if (k === 1) { c.fillStyle = '#20242e'; dot(c, mx, ey, 10); spokes(mx, ey, 8, 4, '#9aa3b2'); }
+      else { c.fillStyle = '#59627a'; rr(c, mx - 10, ey - 9, 20, 18, 3); c.fillStyle = busy ? '#fffbe0' : '#b9bfcc'; rr(c, mx - 7, ey - 6, 14, 4, 2); rr(c, mx - 7, ey + 2, 14, 4, 2); }
+    } else {
+      if (k === 0) { c.fillStyle = '#e6eaf2'; rr(c, mx - 7, ey - 10, 14, 20, 4); c.fillStyle = busy ? '#1fa463' : '#59627a'; rr(c, mx - 4, ey - 7, 8, 7, 2); }
+      else if (k === 1) { for (let j = 0; j < 3; j++) { c.fillStyle = '#59627a'; rr(c, mx - 10 + j * 7, ey - 9, 6, 18, 2); c.fillStyle = '#1fa463'; c.fillRect(mx - 9 + j * 7, ey + 7 - (busy ? 3 + ((t * 6 + j * 3) % 12) : 6), 4, busy ? 3 + ((t * 6 + j * 3) % 12) : 6); } }
+      else { c.fillStyle = '#24408f'; rr(c, mx - 11, ey - 9, 22, 18, 2); c.fillStyle = '#6f8ce0'; for (let j = 1; j < 3; j++) { c.fillRect(mx - 11 + j * 7.3, ey - 9, 1, 18); } c.fillRect(mx - 11, ey, 22, 1); }
+    }
+  }
+}
+function scenery(c, b, t) {
+  const g = BR[b];
+  c.fillStyle = g.ground; c.fillRect(0, 0, W, H);
+  c.fillStyle = g.tuft; for (let k = 0; k < 14; k++) rr(c, (k * 97) % W, 200 + (k * 61) % 400, 14, 5, 2);
+  if (b === 0) { for (let x = 14; x < W; x += 46) { c.fillStyle = '#2f9e44'; dot(c, x, 5, 7); c.fillStyle = '#48b85c'; dot(c, x - 2, 3, 3); } }
+  else if (b === 1) { for (let x = 4; x < W; x += 40) { c.fillStyle = ['#8fa3b8', '#7d8fa6', '#a9b6c6'][(x / 40 | 0) % 3]; c.fillRect(x, 0, 34, 10); c.fillStyle = '#fff2a8'; for (let j = 0; j < 4; j++) c.fillRect(x + 4 + j * 7, 3, 4, 4); } }
+  else { for (let x = 6; x < W; x += 52) { ['#d9482b', '#2b7fd9', '#e0a81c'].forEach((col, j) => { c.fillStyle = col; c.fillRect(x + j * 15, 1, 13, 9); }); } }
+}
 function draw(t, dt) {
-  const c = ctx;
+  const c = ctx, g = BR[S.cur];
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
   c.translate(offX, offY); c.scale(scale, scale);
   c.save(); c.beginPath(); c.roundRect(0, 0, W, H, 22); c.clip();
-  // lawn, road, parking lot
-  c.fillStyle = '#5bb868'; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#4fa85c'; for (let k = 0; k < 14; k++) rr(c, (k * 97) % W, 200 + (k * 61) % 400, 14, 5, 2);
+  scenery(c, S.cur, t);
+  // road and parking lot
   c.fillStyle = '#4a4f57'; c.fillRect(0, 12, W, 52);
   c.fillStyle = '#f2c230'; c.fillRect(0, 13, W, 2);
   c.fillStyle = '#fff'; for (let x = 8; x < W; x += 36) c.fillRect(x, ROAD_Y - 14, 18, 2);
@@ -667,8 +880,8 @@ function draw(t, dt) {
   }
   c.setLineDash([]);
   // workshop: walls on three sides, open towards the parking lot
-  c.fillStyle = '#b9b0a0'; rr(c, 6, 196, 348, 398, [0, 0, 16, 16]);
-  c.fillStyle = '#ece6da'; rr(c, 14, 196, 332, 382, [0, 0, 10, 10]);
+  c.fillStyle = g.wall; rr(c, 6, 196, 348, 398, [0, 0, 16, 16]);
+  c.fillStyle = g.floor; rr(c, 14, 196, 332, 382, [0, 0, 10, 10]);
   c.fillStyle = 'rgba(0,0,0,.045)';
   for (let x = 14; x < 346; x += 41.5) c.fillRect(x, 196, 1, 382);
   for (let y = 196; y < 578; y += 42) c.fillRect(14, y, 332, 1);
@@ -676,24 +889,26 @@ function draw(t, dt) {
   // station pads
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr';
   PADS.forEach((p, i) => {
-    const s = S.st[i], st = ST[i], x = p[0], y = p[1];
+    const s = B.st[i], st = ST[i], x = p[0], y = p[1];
     if (!s.lv) {
       c.strokeStyle = 'rgba(60,50,40,.45)'; c.lineWidth = 2; c.setLineDash([6, 5]);
       c.beginPath(); c.roundRect(x - 40, y - 33, 80, 66, 12); c.stroke(); c.setLineDash([]);
       c.globalAlpha = .4; glyph(c, st.id, x, y - 8, 1.5); c.globalAlpha = 1;
-      c.fillStyle = 'rgba(60,50,40,.75)'; c.font = '700 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(cashStr(st.unlock), x, y + 20);
+      c.fillStyle = 'rgba(60,50,40,.75)'; c.font = '700 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(cashStr(unlockCost(i)), x, y + 20);
     } else {
+      const tier = Math.min(3, miles(s.lv)), busy = workers.some(w => w.st === 'work' && w.car.svc === i);
+      padExtras(c, st.id, x, y, tier, t, busy);
       c.fillStyle = 'rgba(0,0,0,.14)'; rr(c, x - 40, y - 30, 84, 68, 12);
-      c.fillStyle = '#cfc7b8'; rr(c, x - 42, y - 35, 84, 68, 12);
-      c.fillStyle = st.hue; rr(c, x - 35, y - 28, 70, 54, 9);
-      c.fillStyle = 'rgba(255,255,255,.25)'; rr(c, x - 35, y - 28, 70, 10, [9, 9, 0, 0]);
-      c.fillStyle = '#fff'; rr(c, x - 17, y - 14, 34, 34, 9); glyph(c, st.id, x, y + 3, 1.6);
-      for (let k = 0; k < S.up.sp[i]; k++) { c.fillStyle = '#fff'; rr(c, x + 21, y - 12 + k * 9, 8, 6, 2); }
-      for (let k = 0; k < S.up.pr[i]; k++) { c.fillStyle = '#ffe07a'; rr(c, x - 29, y - 12 + k * 9, 8, 6, 2); }
+      c.fillStyle = tier >= 3 ? '#e2b33a' : '#cfc7b8'; rr(c, x - 42, y - 35, 84, 68, 12);
+      c.fillStyle = st.hue; rr(c, x - 35 - (tier >= 3 ? -2 : 0), y - 28 + (tier >= 3 ? 2 : 0), 70 - (tier >= 3 ? 4 : 0), 54 - (tier >= 3 ? 4 : 0), 9);
+      c.fillStyle = 'rgba(255,255,255,.25)'; rr(c, x - 33, y - 26, 66, 9, [8, 8, 0, 0]);
+      c.fillStyle = '#fff'; rr(c, x - 17, y - 14, 34, 34, 9); glyph(c, st.id, x, y + 3 + (busy ? Math.sin(t * 14) : 0), 1.6);
+      for (let k = 0; k < B.up.sp[i]; k++) { c.fillStyle = '#fff'; rr(c, x + 21, y - 12 + k * 9, 8, 6, 2); }
+      for (let k = 0; k < B.up.pr[i]; k++) { c.fillStyle = '#ffe07a'; rr(c, x - 29, y - 12 + k * 9, 8, 6, 2); }
       c.fillStyle = '#23262e'; rr(c, x - 44, y - 40, 30, 17, 6);
       c.fillStyle = '#fff'; c.font = '700 11px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(String(s.lv), x - 29, y - 31);
     }
-    const cost = s.lv ? lvCost(i) : st.unlock;
+    const cost = s.lv ? lvCost(i) : unlockCost(i);
     if (S.money >= cost) {
       const by = y - 38 + Math.sin(t * 5 + i) * 2;
       c.fillStyle = '#c2204c'; rr(c, x + 24, by - 9, 20, 20, 6);
@@ -701,24 +916,42 @@ function draw(t, dt) {
     }
     if (i === popI) { c.strokeStyle = '#c2204c'; c.lineWidth = 3; c.beginPath(); c.roundRect(x - 45, y - 38, 90, 74, 14); c.stroke(); }
   });
-  // cars, request bubbles, workers
-  for (const car of cars) drawCar(c, car);
+  // cars, request bubbles, tips, workers
+  for (const car of cars) {
+    if (car.vip) { c.strokeStyle = `rgba(255,210,63,${.5 + .3 * Math.sin(t * 6)})`; c.lineWidth = 3; c.beginPath(); c.arc(car.x, car.y, 32, 0, TAU); c.stroke(); }
+    drawCar(c, car);
+  }
   for (const car of cars) if (car.st === 'wait') {
     c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, car.x - 12, car.y - 11, 26, 26, 8);
     c.fillStyle = '#fff'; rr(c, car.x - 13, car.y - 13, 26, 26, 8); glyph(c, ST[car.svc].id, car.x, car.y, 1.15);
+    if (car.vip) { c.fillStyle = '#b97800'; rr(c, car.x - 13, car.y - 30, 26, 14, 5); c.fillStyle = '#fff'; c.font = '700 10px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('×' + VIP_MULT, car.x, car.y - 23); }
+  }
+  for (const tp of tips) {
+    if (tp.life < 3 && Math.sin(t * 16) > 0) continue;
+    const y = tp.y + Math.sin(t * 5 + tp.x) * 2.5;
+    c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(tp.x, tp.y + 12, 9, 3, 0, 0, TAU); c.fill();
+    c.fillStyle = '#b97800'; dot(c, tp.x, y + 1.5, 11); c.fillStyle = '#ffd23f'; dot(c, tp.x, y, 11); c.fillStyle = '#fff3b0'; dot(c, tp.x - 3, y - 3, 3.5);
+    c.fillStyle = '#8a5a00'; c.font = '700 13px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('₪', tp.x, y + 1);
   }
   for (const w of workers) {
     drawWorker(c, w);
     if (w.st === 'work') ring(c, w.x, w.y - 20, 7, w.t / workTime(w.car.svc), '#1fa463');
     else if (w.st === 'inst') ring(c, w.car.x, w.car.y, 17, w.t / .4, '#1fa463');
   }
+  // confetti and coins
+  for (const p of parts) {
+    p.life -= dt; p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 9;
+    c.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); c.fillStyle = p.col;
+    c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillRect(-3, -2, 6, 4); c.restore();
+  }
+  parts = parts.filter(p => p.life > 0);
   // earnings
-  c.font = '700 14px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   for (const f of floats) {
     f.life -= dt * .8; c.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
     const y = f.y - (1 - f.life) * 30;
+    c.font = `700 ${f.big ? 17 : 14}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
     c.lineWidth = 3; c.strokeStyle = '#fff'; c.lineJoin = 'round'; c.strokeText(f.txt, f.x, y);
-    c.fillStyle = '#0c8f4f'; c.fillText(f.txt, f.x, y);
+    c.fillStyle = f.big ? '#b97800' : '#0c8f4f'; c.fillText(f.txt, f.x, y);
   }
   c.globalAlpha = 1; floats = floats.filter(f => f.life > 0);
   c.restore();
@@ -728,7 +961,7 @@ function draw(t, dt) {
 let last = 0, uiT = 0, saveT = 0;
 function frame(now) {
   let dt = (now - last) / 1000; last = now;
-  if (dt > 3) dt = 0;
+  if (dt > 3) { away(dt); dt = 0; }
   dt = Math.max(0, Math.min(dt, .1));
   tick(dt);
   elMoney.textContent = cashStr(S.money);
@@ -738,8 +971,10 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function start(data) {
-  S = (data && data.S && data.S.v === 2 && data.S) || load() || fresh();
-  resetWorld(); paintSnd(); size(); refresh();
+  const restored = data && data.S && data.S.v === 3 && data.S;
+  S = restored || load() || fresh();
+  resetWorlds(); paintSnd(); size(); refresh();
+  if (!restored) { const gone = (Date.now() - S.t) / 1000; if (gone > 60) away(gone); }
   window.addEventListener('resize', size);
   if (window.ResizeObserver) new ResizeObserver(size).observe(elStage);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });

@@ -145,6 +145,18 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .big { font-size: 1.75rem; line-height: 1.1; color: var(--cash); font-weight: 700; }
 .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--edge); }
 .row > div { flex: 1; min-width: 0; }
+.ico {
+  position: relative; flex: none; width: 52px; height: 52px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  background: #ffffff; border: 1px solid var(--edge); box-shadow: 0 4px 10px rgba(90, 20, 50, .14), var(--press);
+}
+.bdg {
+  position: absolute; inset-block-end: -6px; inset-inline-end: -6px;
+  font-size: .6875rem; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 7px;
+  border: 1.5px solid #ffffff; color: #ffffff;
+}
+.bdg.sp { background: #1f6fd6; }
+.bdg.pr { background: #b97800; }
 .row strong { display: block; font-weight: 600; }
 .row span.fx { font-size: .8125rem; color: var(--muted); }
 .row .btn { flex: none; min-width: 96px; }
@@ -510,16 +522,38 @@ function refresh() {
   if (sheetKind) elSheet.querySelectorAll('[data-cost]').forEach(x => { x.disabled = S.money < +x.dataset.cost; });
 }
 
+/* Pictures for the upgrade list: what you are buying, in its real colours */
+const GLYPH_SVG = {
+  wash:   '<path d="M0-8C7 0 6 8 0 8C-6 8-7 0 0-8Z" fill="#2f9bff"/><circle cx="-2" cy="3" r="1.6" fill="#fff" opacity=".7"/>',
+  oil:    '<path d="M0-8C7 0 6 8 0 8C-6 8-7 0 0-8Z" fill="#d98a14"/><circle cx="-2" cy="3" r="1.6" fill="#fff" opacity=".7"/>',
+  tires:  '<circle r="5.5" fill="none" stroke="#1b1e25" stroke-width="4.5"/><circle r="2.2" fill="#9aa3b2"/>',
+  engine: '<circle r="5.5" fill="#e5533d"/>' + [0, 60, 120, 180, 240, 300].map(a => `<rect x="-1.8" y="-8.5" width="3.6" height="4" fill="#e5533d" transform="rotate(${a})"/>`).join('') + '<circle r="2.2" fill="#fff"/>',
+  paint:  '<rect x="-7" y="-8" width="14" height="7" rx="2" fill="#a66bea"/><rect x="-1" y="-1" width="2" height="4" fill="#5b6170"/><rect x="-2" y="2" width="4" height="7" rx="1.5" fill="#5b6170"/>',
+  ev:     '<path d="M2-9L-6 1H-1L-3 9L6-2H1Z" fill="#1fa463"/>',
+};
+const ICON_SVG = {
+  park:  '<rect x="3" y="3" width="26" height="26" rx="6" fill="#1f6fd6"/><path d="M12 24V8h6a5 5 0 0 1 0 10h-6" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>',
+  staff: '<path d="M5 30c0-7 4.5-11 11-11s11 4 11 11z" fill="#2f5fb3"/><circle cx="16" cy="12" r="6" fill="#f0c9a0"/><path d="M9.5 10.5a6.5 6.5 0 0 1 13 0z" fill="#f2c230"/><rect x="8" y="9.6" width="16" height="2.2" rx="1.1" fill="#d9a514"/>',
+  walk:  '<path d="M9 4h9v12l8 4c2 1 3 2.6 3 4.5V26H9z" fill="#8a5a33"/><rect x="9" y="4" width="9" height="3" fill="#6e4525"/><rect x="8" y="25.5" width="22" height="3.5" rx="1.5" fill="#33261a"/><path d="M12 11h4M12 15h4" stroke="#e9d6b8" stroke-width="1.4" stroke-linecap="round"/>',
+  star:  '<path d="M16 3l3.9 8 8.8 1.2-6.4 6.2 1.6 8.8L16 23l-7.9 4.2 1.6-8.8L3.3 12.2 12.1 11z" fill="#f2b01e"/>',
+};
+function icon(u) {
+  const st = u.i != null ? ST[u.i].id : null;
+  const art = st ? `<g transform="translate(16 16) scale(1.35)">${GLYPH_SVG[st]}</g>` : ICON_SVG[u.id];
+  const badge = u.id === 'sp' ? '<b class="bdg sp n">»×2</b>' : u.id === 'pr' ? '<b class="bdg pr n">₪×3</b>' : '';
+  return `<span class="ico" aria-hidden="true"><svg viewBox="0 0 32 32" width="36" height="36">${art}</svg>${badge}</span>`;
+}
+
 function openSheet(kind) {
   sheetKind = kind; closePop();
   let h = '';
   if (kind === 'up') {
     const L = upgradeList(), g = starsFor(S.run);
     h = `<h2>שדרוגים למוסך</h2>` + (L.length ? L.map((u, n) =>
-      `<div class="row"><div><strong>${u.name}</strong><span class="fx">${u.fx}</span></div>
+      `<div class="row">${icon(u)}<div><strong>${u.name}</strong><span class="fx">${u.fx}</span></div>
         <button class="btn primary" data-act="buy" data-n="${n}" data-cost="${u.cost}"><span>קנייה</span><span class="n">${cashStr(u.cost)}</span></button></div>`).join('')
       : `<p>כל השדרוגים נקנו. עמדות חדשות יוסיפו שדרוגים נוספים.</p>`) +
-      `<div class="row"><div><strong>מכירת המוסך</strong><span class="fx">מתחילים מחדש עם ${fmt(g)} כוכבי מוניטין נוספים</span></div>
+      `<div class="row">${icon({ id: 'star' })}<div><strong>מכירת המוסך</strong><span class="fx">מתחילים מחדש עם ${fmt(g)} כוכבי מוניטין נוספים</span></div>
         <button class="btn" data-act="sell-ask"><span>פרטים</span></button></div>`;
   } else if (kind === 'sell' || kind === 'sell2') {
     const g = starsFor(S.run), need = (g + 1) ** 2 * STAR_UNIT - S.run;
